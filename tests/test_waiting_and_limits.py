@@ -10,6 +10,7 @@
 - A torrent or magnet opened while HyperFetch was starting was dropped.
 """
 import os
+import time
 import types
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -33,8 +34,29 @@ def test_aria2s_limit_counts_every_queue(monkeypatch):
     win = types.SimpleNamespace(queue=types.SimpleNamespace(
         queues={"Main": _q("Main", 6), "Torrents": _q("Torrents", 6)}))
     SettingsMixin._sync_concurrency(win)
+    end = time.monotonic() + 5                    # told on a thread
+    while not told and time.monotonic() < end:
+        time.sleep(0.01)
     assert told == [12]
     assert aria2d.max_concurrent() == 16
+
+
+def test_telling_aria2_its_limit_does_not_hold_the_window(monkeypatch):
+    """It asks aria2 what seeds, then sets the limit: two calls of up to 3 s
+    each on a busy daemon, from Settings and Manage Queues, on the window's
+    thread (audit, 2026-12-01)."""
+    from gui2.app_settings import SettingsMixin
+    told = []
+    monkeypatch.setattr(aria2d, "DAEMON", types.SimpleNamespace(
+        apply_concurrency=lambda: (time.sleep(1.5), told.append(1))))
+    win = types.SimpleNamespace(queue=types.SimpleNamespace(queues={"Main": _q("Main", 3)}))
+    began = time.monotonic()
+    SettingsMixin._sync_concurrency(win)
+    assert time.monotonic() - began < 0.5, "the window waited for aria2"
+    end = time.monotonic() + 5
+    while not told and time.monotonic() < end:
+        time.sleep(0.01)
+    assert told == [1]
 
 
 def test_it_is_set_as_the_window_starts_and_after_manage_queues():

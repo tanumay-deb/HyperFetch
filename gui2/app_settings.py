@@ -89,9 +89,13 @@ class SettingsMixin:
         (2026-11-03)."""
         utils.MAX_CONCURRENT_DOWNLOADS = sum(
             int(q.max_concurrent) for q in self.queue.queues.values())
+        # on a thread: it asks aria2 what seeds, then sets the limit - two
+        # calls of up to 3 s each on a busy daemon (audit, 2026-12-01)
+        import threading
         try:
             import aria2d
-            aria2d.DAEMON.apply_concurrency()
+            threading.Thread(target=aria2d.DAEMON.apply_concurrency, daemon=True,
+                             name="aria2-limit").start()
         except Exception:
             pass
 
