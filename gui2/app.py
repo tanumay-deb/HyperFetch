@@ -1087,12 +1087,26 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
     def _check_completions(self):
         done = {t.id for t in self.queue.tasks if t.status == T.COMPLETED}
         errd = {t.id for t in self.queue.tasks if t.status in (T.ERROR, T.CANCELLED)}
+        # What was announced, by when it finished: a torrent leaves Completed
+        # for a recheck or a move and comes back with the same completed_at -
+        # announced again, it popped up, went into history twice and armed
+        # "Shut down when done" (2026-12-01). Restart clears completed_at.
+        if getattr(self, "_announced", None) is None:
+            self._announced = {}
         if self._completed_seen is None:           # seed on first tick; no popups on restore
             self._completed_seen, self._errored_seen = done, errd
+            self._announced = {t.id: t.completed_at for t in self.queue.tasks
+                               if t.status == T.COMPLETED}
             return
         wc = self._extras.get("when_complete", "Show notification")
+        fresh = set()
         for t in self.queue.tasks:
-            if t.status == T.COMPLETED and t.id not in self._completed_seen:
+            if (t.status == T.COMPLETED and t.id not in self._completed_seen
+                    and self._announced.get(t.id, -1) == t.completed_at):
+                pass                                # back from a recheck or a move
+            elif t.status == T.COMPLETED and t.id not in self._completed_seen:
+                self._announced[t.id] = t.completed_at
+                fresh.add(t.id)
                 if getattr(t, "seeding", False):
                     self._unfiled.add(t.id)
                 else:
@@ -1178,7 +1192,7 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         # The app's own update is none of them: its finish put the countdown
         # over the "Update ready" question (2026-11-11).
         ours = {t.id for t in self.queue.tasks if self._is_update(t)}
-        newly_ended = bool(done - self._completed_seen - ours) or bool(errd - self._errored_seen - ours)
+        newly_ended = bool(fresh - ours) or bool(errd - self._errored_seen - ours)
         self._completed_seen, self._errored_seen = done, errd
         if newly_ended and wc in ("Shut down PC", "Sleep"):
             self._maybe_power_off(wc)
