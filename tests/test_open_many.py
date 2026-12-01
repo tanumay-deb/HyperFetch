@@ -138,3 +138,17 @@ def test_a_dragged_link_keeps_its_encoding():
         _add_download=lambda url, *a, **k: got.append(url))
     DownloadAppV2.dropEvent(win, types.SimpleNamespace(mimeData=lambda: md))
     assert got == [link]
+
+
+def test_one_file_opened_alone_is_added_after_a_second():
+    """Gathering held a single double-clicked .torrent 2 s before its box."""
+    from gui2.app import DownloadAppV2
+    got = []
+    win = types.SimpleNamespace(
+        pending=deque([{"url": "C:/t/one.torrent", "filename": "", "headers": {}, "opened": True}]),
+        _add_many=lambda urls, **k: got.append(list(urls)),
+        _add_download=lambda *a, **k: None)
+    DownloadAppV2._drain_pending(win)
+    win._opened_at -= 1.05
+    DownloadAppV2._drain_pending(win)
+    assert got == [["C:/t/one.torrent"]]

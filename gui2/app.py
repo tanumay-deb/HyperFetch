@@ -87,7 +87,7 @@ def _display_name(url, filename=""):
 
 
 SORT_KEYS = ["Added", "Name", "Size", "Progress", "Speed", "Seeds", "Peers"]
-OPEN_GATHER = 2.0    # s with no more opened files before those that came are added
+OPEN_GATHER = 1.0    # s with no more opened files before those that came are added
 MANY_AFTER = 10.0    # s after several were added that one more joins them quietly
 
 
