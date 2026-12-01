@@ -1830,9 +1830,11 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
     def dropEvent(self, e):
         self._drag_overlay.hide()
         md = e.mimeData()
-        url = md.text().strip() if md.hasText() else (md.urls()[0].toString() if md.urls() else "")
-        if url:
-            self._add_download(url, "", None)
+        # every file dropped, not the first: a file as its path, a link as is
+        urls = [u.toLocalFile() if u.isLocalFile() else u.toString() for u in md.urls()]
+        if not urls and md.hasText():
+            urls = [md.text().strip()]
+        self._add_many(urls)
 
     # ------------------------------------------------------------- window events
     def changeEvent(self, e):

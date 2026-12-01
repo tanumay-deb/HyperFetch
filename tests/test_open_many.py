@@ -62,3 +62,42 @@ def test_several_at_once_are_added_without_a_box_each(window, tmp_path):
     assert len(window.added) == 3
     assert _Box.shown == []
     assert [t[1:] for t in window.toasts] == [("Added", "3 downloads")]
+
+
+def _qapp():
+    from PySide6.QtWidgets import QApplication
+    return QApplication.instance() or QApplication([])
+
+
+def test_every_file_dropped_on_the_window_is_added(tmp_path):
+    """dropEvent took the first of the files dropped and nothing else."""
+    _qapp()
+    from PySide6.QtCore import QMimeData, QUrl
+    from gui2.app import DownloadAppV2
+    paths = [str(tmp_path / ("%d.torrent" % i)) for i in range(3)]
+    md = QMimeData()
+    md.setUrls([QUrl.fromLocalFile(p) for p in paths])
+    got = []
+    win = types.SimpleNamespace(
+        _drag_overlay=types.SimpleNamespace(hide=lambda: None),
+        _add_many=lambda urls, **k: got.extend(urls),
+        _add_download=lambda url, *a, **k: got.append(url))
+    DownloadAppV2.dropEvent(win, types.SimpleNamespace(mimeData=lambda: md))
+    assert [os.path.normcase(os.path.normpath(u)) for u in got] == \
+        [os.path.normcase(os.path.normpath(p)) for p in paths]
+
+
+def test_a_link_dragged_from_a_browser_is_still_added():
+    _qapp()
+    from PySide6.QtCore import QMimeData, QUrl
+    from gui2.app import DownloadAppV2
+    md = QMimeData()
+    md.setUrls([QUrl("https://example.test/f.zip")])
+    md.setText("https://example.test/f.zip")
+    got = []
+    win = types.SimpleNamespace(
+        _drag_overlay=types.SimpleNamespace(hide=lambda: None),
+        _add_many=lambda urls, **k: got.extend(urls),
+        _add_download=lambda url, *a, **k: got.append(url))
+    DownloadAppV2.dropEvent(win, types.SimpleNamespace(mimeData=lambda: md))
+    assert got == ["https://example.test/f.zip"]
