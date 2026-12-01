@@ -1101,6 +1101,8 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         wc = self._extras.get("when_complete", "Show notification")
         fresh = set()
         for t in self.queue.tasks:
+            if not t.completed_at:
+                self._announced.pop(t.id, None)     # Restart, more files: a new finish
             if (t.status == T.COMPLETED and t.id not in self._completed_seen
                     and self._announced.get(t.id, -1) == t.completed_at):
                 pass                                # back from a recheck or a move

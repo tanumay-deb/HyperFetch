@@ -350,6 +350,9 @@ class QueueManager:
                     task.total_size, task.downloaded = got
             if more:
                 task.force_recheck = True
+                # new bytes, a new finish: announced when they are done, as a
+                # recheck alone is not (gui2.app._check_completions)
+                task.completed_at = 0.0
                 task.log_event("More files chosen")
                 self.run_again(task)            # a seeding run is stopped first
                 return
