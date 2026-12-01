@@ -1345,10 +1345,9 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
             self._new_download()                 # New Download dialog (prefills clipboard URL)
         elif kind == "torrent":
             from PySide6.QtWidgets import QFileDialog
-            f, _ = QFileDialog.getOpenFileName(self, "Open Torrent", self.save_dir,
-                                               "Torrent files (*.torrent)")
-            if f:
-                self._add_download(f, "", None)  # NewDownloadDialog opens on the Torrent tab
+            fs, _ = QFileDialog.getOpenFileNames(self, "Open Torrent", self.save_dir,
+                                                 "Torrent files (*.torrent)")
+            self._add_many(fs)                   # one: New Download on its Torrent tab
         elif kind == "magnet":
             clip = QApplication.clipboard().text().strip()
             # use the clipboard magnet if present (opens on the Magnet tab), else

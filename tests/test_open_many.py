@@ -101,3 +101,21 @@ def test_a_link_dragged_from_a_browser_is_still_added():
         _add_download=lambda url, *a, **k: got.append(url))
     DownloadAppV2.dropEvent(win, types.SimpleNamespace(mimeData=lambda: md))
     assert got == ["https://example.test/f.zip"]
+
+
+def test_open_torrent_takes_several_files(monkeypatch):
+    """The picker took one file."""
+    _qapp()
+    from PySide6 import QtWidgets
+    from gui2.app import DownloadAppV2
+    picked = ["C:/t/a.torrent", "C:/t/b.torrent", "C:/t/c.torrent"]
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getOpenFileNames",
+                        staticmethod(lambda *a, **k: (picked, "")))
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getOpenFileName",
+                        staticmethod(lambda *a, **k: (picked[0], "")))
+    got = []
+    win = types.SimpleNamespace(save_dir="C:/t",
+                                _add_many=lambda urls, **k: got.extend(urls),
+                                _add_download=lambda url, *a, **k: got.append(url))
+    DownloadAppV2._quick_action(win, "torrent")
+    assert got == picked
