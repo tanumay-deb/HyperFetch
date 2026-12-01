@@ -152,3 +152,17 @@ def test_one_file_opened_alone_is_added_after_a_second():
     win._opened_at -= 1.05
     DownloadAppV2._drain_pending(win)
     assert got == [["C:/t/one.torrent"]]
+
+
+def test_the_toast_counts_what_was_added_not_what_came(window, tmp_path):
+    """Twenty opened with two already in the list said "20 downloads"."""
+    from gui2.app import DownloadAppV2
+    window.save_dir = str(tmp_path)
+    magnets = ["magnet:?xt=urn:btih:" + c * 40 for c in "abc"]
+    window.add(magnets[0])                       # already in the list
+    window.toasts.clear()
+    DownloadAppV2._add_many(window, magnets)
+    assert len(window.added) == 3
+    said = [t[1:] for t in window.toasts]
+    assert ("Added", "2 downloads") in said and ("Added", "3 downloads") not in said
+    assert any(t[0] == "Already in the list" for t in said)

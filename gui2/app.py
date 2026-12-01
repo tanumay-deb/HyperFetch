@@ -1309,10 +1309,13 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         if not urls:
             return
         self._many_at = now
+        before = len(self.queue.tasks)
         for u in urls:
             DownloadAppV2._continue_add_download(self, self._quick_values(u, "", None), u, "", False)
-        self._toasts.show("info", "Added", "%d downloads" % len(urls)
-                          if len(urls) > 1 else _display_name(urls[0], ""))
+        added = len(self.queue.tasks) - before   # one already listed says so itself
+        if added:
+            self._toasts.show("info", "Added", _display_name(urls[0], "") if len(urls) == 1
+                              else "%d download%s" % (added, "s" * (added > 1)))
 
     # ------------------------------------------------------------- actions
     @staticmethod
