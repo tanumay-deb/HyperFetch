@@ -119,3 +119,22 @@ def test_open_torrent_takes_several_files(monkeypatch):
                                 _add_download=lambda url, *a, **k: got.append(url))
     DownloadAppV2._quick_action(win, "torrent")
     assert got == picked
+
+
+def test_a_dragged_link_keeps_its_encoding():
+    """QUrl.toString() decodes %20 to a space: the same link then read as
+    another one, and the list's duplicate check let it in twice."""
+    _qapp()
+    from PySide6.QtCore import QMimeData, QUrl
+    from gui2.app import DownloadAppV2
+    link = "https://x.test/a%20b/f%C3%A9.zip?sig=a%2Bb%3D&e=1"
+    md = QMimeData()
+    md.setUrls([QUrl(link)])
+    md.setText(link)
+    got = []
+    win = types.SimpleNamespace(
+        _drag_overlay=types.SimpleNamespace(hide=lambda: None),
+        _add_many=lambda urls, **k: got.extend(urls),
+        _add_download=lambda url, *a, **k: got.append(url))
+    DownloadAppV2.dropEvent(win, types.SimpleNamespace(mimeData=lambda: md))
+    assert got == [link]

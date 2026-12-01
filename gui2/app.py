@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import (
     Qt, QTimer, QPropertyAnimation, QParallelAnimationGroup, QEasingCurve, QByteArray, QEvent,
-    QPoint
+    QPoint, QUrl
 )
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut, QAction, QFont
 
@@ -1829,8 +1829,10 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
     def dropEvent(self, e):
         self._drag_overlay.hide()
         md = e.mimeData()
-        # every file dropped, not the first: a file as its path, a link as is
-        urls = [u.toLocalFile() if u.isLocalFile() else u.toString() for u in md.urls()]
+        # every file dropped, not the first: a file as its path, a link as
+        # sent - toString() decodes %20 to a space, another link to the list
+        urls = [u.toLocalFile() if u.isLocalFile() else u.toString(QUrl.FullyEncoded)
+                for u in md.urls()]
         if not urls and md.hasText():
             urls = [md.text().strip()]
         self._add_many(urls)
