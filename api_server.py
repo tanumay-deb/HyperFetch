@@ -482,7 +482,8 @@ def create_app(queue, save_dir, pending=None, token=None, pair_requests=None):
         if not (target.lower().startswith("magnet:") or target.lower().endswith(".torrent")):
             return jsonify({"status": "error", "message": "not a torrent/magnet"}), 400
         if pending is not None:
-            pending.append({"url": target, "filename": "", "headers": {}})
+            # opened: from Explorer, one process a file - the window gathers them
+            pending.append({"url": target, "filename": "", "headers": {}, "opened": True})
             return jsonify({"status": "queued"})
         fn = utils.filename_from_url(target) or "torrent"
         folder, sort_base = utils.place_download(save_dir, target, fn)

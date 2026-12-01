@@ -13,3 +13,52 @@ def test_explorer_offers_open_for_more_than_fifteen_torrent_files():
             if 'HyperFetch.torrent\\shell\\open"' in ln and "MultiSelectModel" in ln]
     assert line, "the Open verb has no MultiSelectModel"
     assert 'ValueData: "Player"' in line[0] and "Tasks: assoc" in line[0]
+
+
+# ---- opened together: gathered, added as they are, one toast --------------
+import types
+from collections import deque
+
+from test_torrent_duplicates import _Box, window  # noqa: F401,E402
+
+
+def test_a_file_opened_from_explorer_is_marked_as_such(tmp_path):
+    from api_server import create_app
+    pend = deque()
+    c = create_app(types.SimpleNamespace(tasks=[]), str(tmp_path), pending=pend,
+                   token="S").test_client()
+    assert c.post("/open", json={"target": "C:/x/a.torrent"},
+                  headers={"X-HyperFetch-Token": "S"}).status_code == 200
+    assert pend[0].get("opened") is True
+
+
+def test_files_opened_together_are_gathered_into_one_add():
+    """Each file starts its own process, which hands it over: they come a
+    second or two apart, so the window gathers them before adding."""
+    from gui2.app import DownloadAppV2
+    got, asked = [], []
+    win = types.SimpleNamespace(
+        pending=deque({"url": "C:/t/%d.torrent" % i, "filename": "", "headers": {},
+                       "opened": True} for i in range(3)),
+        _add_many=lambda urls, **k: got.append(list(urls)),
+        _add_download=lambda *a, **k: asked.append(a))
+    DownloadAppV2._drain_pending(win)
+    assert got == [] and asked == [], "added before the rest could come"
+    win.pending.extend({"url": "C:/t/%d.torrent" % i, "filename": "", "headers": {},
+                        "opened": True} for i in range(3, 5))
+    DownloadAppV2._drain_pending(win)
+    assert got == []
+    win._opened_at -= 60                     # quiet for long enough
+    DownloadAppV2._drain_pending(win)
+    assert got == [["C:/t/%d.torrent" % i for i in range(5)]] and asked == []
+
+
+def test_several_at_once_are_added_without_a_box_each(window, tmp_path):
+    from gui2.app import DownloadAppV2
+    window.save_dir = str(tmp_path)
+    window._extras["skip_new_download_dialog"] = False   # the dialog is on, as by default
+    magnets = ["magnet:?xt=urn:btih:" + c * 40 for c in "abc"]
+    DownloadAppV2._add_many(window, magnets)
+    assert len(window.added) == 3
+    assert _Box.shown == []
+    assert [t[1:] for t in window.toasts] == [("Added", "3 downloads")]

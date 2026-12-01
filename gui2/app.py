@@ -87,6 +87,8 @@ def _display_name(url, filename=""):
 
 
 SORT_KEYS = ["Added", "Name", "Size", "Progress", "Speed", "Seeds", "Peers"]
+OPEN_GATHER = 2.0    # s with no more opened files before those that came are added
+MANY_AFTER = 10.0    # s after several were added that one more joins them quietly
 
 
 def _seeds_peers(t, now):
@@ -1274,12 +1276,43 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
                 url = item.get("url", "")
                 if not url:
                     continue
+                if item.get("opened"):
+                    # opened from Explorer: one process a file, a second or
+                    # two apart - gathered, so twenty are one add, not twenty
+                    # New Download boxes (2026-12-01)
+                    if getattr(self, "_opened", None) is None:
+                        self._opened = []
+                    self._opened.append(url)
+                    self._opened_at = time.monotonic()
+                    continue
                 # ask=False for the web page: nobody may be at this PC to answer
                 self._add_download(url, item.get("filename", ""), item.get("headers"), flash=True,
                                    ask=item.get("ask", True), hls_master=item.get("hls_master", ""),
                                    orig_url=item.get("orig_url", ""))
         finally:
             self._draining_pending = False
+        if getattr(self, "_opened", None) and time.monotonic() - self._opened_at >= OPEN_GATHER:
+            got, self._opened = self._opened, []
+            self._add_many(got, flash=True)
+
+    def _add_many(self, urls, flash=False):
+        """Add what came together - .torrent files opened at once from
+        Explorer, dropped on the window, picked in Open Torrent. One goes
+        through New Download as ever; several go in as they are, with one
+        toast. So does one that comes just after several: the last of twenty
+        opened files can lag behind the rest."""
+        urls = [u for u in urls if u]
+        now = time.monotonic()
+        if len(urls) == 1 and now - getattr(self, "_many_at", float("-inf")) > MANY_AFTER:
+            self._add_download(urls[0], "", None, flash=flash)
+            return
+        if not urls:
+            return
+        self._many_at = now
+        for u in urls:
+            DownloadAppV2._continue_add_download(self, self._quick_values(u, "", None), u, "", False)
+        self._toasts.show("info", "Added", "%d downloads" % len(urls)
+                          if len(urls) > 1 else _display_name(urls[0], ""))
 
     # ------------------------------------------------------------- actions
     @staticmethod
