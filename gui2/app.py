@@ -1309,6 +1309,13 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
             got, self._opened = self._opened, []
             self._add_many(got, flash=True)
 
+    def _open_at_start(self, target):
+        """The file or magnet the app was started with goes the way of the
+        ones handed over after it: twenty .torrent files opened with the app
+        closed - the first starts it - were one New Download box and a toast
+        for nineteen (audit, 2026-12-01). One alone still gets the box."""
+        self.pending.append({"url": target, "filename": "", "headers": {}, "opened": True})
+
     def _add_many(self, urls, flash=False):
         """Add what came together - .torrent files opened at once from
         Explorer, dropped on the window, picked in Open Torrent. One goes
@@ -1979,7 +1986,7 @@ def run_v2(open_target=None):
         win.show()
     # a .torrent / magnet: passed on the command line -> open the Add dialog for it
     if open_target:
-        QTimer.singleShot(350, lambda: win._add_download(open_target, "", None, flash=True))
+        win._open_at_start(open_target)
     return app.exec()
 
 

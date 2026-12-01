@@ -186,3 +186,23 @@ def test_files_that_are_not_torrents_are_not_added_from_a_drop(tmp_path):
     DownloadAppV2.dropEvent(win, types.SimpleNamespace(mimeData=lambda: md))
     assert [os.path.basename(u) for u in got] == ["a.torrent", "B.TORRENT"]
     assert said and "torrent" in said[0][1].lower()
+
+
+def test_the_file_the_app_starts_with_joins_the_rest():
+    """With HyperFetch closed, twenty files opened at once: the first starts
+    it and went to New Download by itself, the other nineteen in one toast."""
+    import inspect
+    import gui2.app as app_mod
+    from gui2.app import DownloadAppV2
+    got, asked = [], []
+    win = types.SimpleNamespace(pending=deque(),
+                                _add_many=lambda urls, **k: got.append(list(urls)),
+                                _add_download=lambda *a, **k: asked.append(a))
+    DownloadAppV2._open_at_start(win, "C:/t/00.torrent")
+    win.pending.extend({"url": "C:/t/%02d.torrent" % i, "filename": "", "headers": {},
+                        "opened": True} for i in range(1, 20))
+    DownloadAppV2._drain_pending(win)
+    win._opened_at -= 60
+    DownloadAppV2._drain_pending(win)
+    assert asked == [] and got == [["C:/t/%02d.torrent" % i for i in range(20)]]
+    assert "_open_at_start(open_target)" in inspect.getsource(app_mod.run_v2)
