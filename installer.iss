@@ -75,6 +75,9 @@ Root: HKA; Subkey: "Software\Classes\.torrent\OpenWithProgids"; ValueType: strin
 Root: HKA; Subkey: "Software\Classes\HyperFetch.torrent"; ValueType: string; ValueName: ""; ValueData: "BitTorrent File"; Flags: uninsdeletekey; Tasks: assoc
 Root: HKA; Subkey: "Software\Classes\HyperFetch.torrent\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#AppExe},0"; Tasks: assoc
 Root: HKA; Subkey: "Software\Classes\HyperFetch.torrent\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: assoc
+; Without a MultiSelectModel, Explorer hides Open once more than 15 files are
+; selected: twenty .torrent files opened at once did nothing (2026-12-01)
+Root: HKA; Subkey: "Software\Classes\HyperFetch.torrent\shell\open"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"; Tasks: assoc
 ; magnet: protocol
 Root: HKA; Subkey: "Software\Classes\magnet"; ValueType: string; ValueName: ""; ValueData: "URL:magnet"; Flags: uninsdeletekey; Tasks: assoc
 Root: HKA; Subkey: "Software\Classes\magnet"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Tasks: assoc
