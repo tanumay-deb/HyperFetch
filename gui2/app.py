@@ -1850,6 +1850,14 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         # sent - toString() decodes %20 to a space, another link to the list
         urls = [u.toLocalFile() if u.isLocalFile() else u.toString(QUrl.FullyEncoded)
                 for u in md.urls()]
+        # of the files on this PC only torrents: an .mp4 dropped by mistake
+        # became a download of a path, failing (audit, 2026-12-01)
+        local = [u.toLocalFile() for u in md.urls() if u.isLocalFile()]
+        skipped = [p for p in local if not p.lower().endswith(".torrent")]
+        urls = [u for u in urls if u not in skipped]
+        if skipped:
+            self._toasts.show("info", "Not added",
+                              "Only .torrent files can be added from this PC")
         if not urls and md.hasText():
             urls = [md.text().strip()]
         self._add_many(urls)

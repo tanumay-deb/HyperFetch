@@ -166,3 +166,23 @@ def test_the_toast_counts_what_was_added_not_what_came(window, tmp_path):
     said = [t[1:] for t in window.toasts]
     assert ("Added", "2 downloads") in said and ("Added", "3 downloads") not in said
     assert any(t[0] == "Already in the list" for t in said)
+
+
+def test_files_that_are_not_torrents_are_not_added_from_a_drop(tmp_path):
+    """Five .mp4 files dropped by mistake became five downloads of a path on
+    this PC, each failing (audit, 2026-12-01)."""
+    _qapp()
+    from PySide6.QtCore import QMimeData, QUrl
+    from gui2.app import DownloadAppV2
+    paths = [str(tmp_path / n) for n in ("a.torrent", "clip.mp4", "notes.txt", "B.TORRENT")]
+    md = QMimeData()
+    md.setUrls([QUrl.fromLocalFile(p) for p in paths])
+    got, said = [], []
+    win = types.SimpleNamespace(
+        _drag_overlay=types.SimpleNamespace(hide=lambda: None),
+        _toasts=types.SimpleNamespace(show=lambda *a, **k: said.append(a[1:])),
+        _add_many=lambda urls, **k: got.extend(urls),
+        _add_download=lambda url, *a, **k: got.append(url))
+    DownloadAppV2.dropEvent(win, types.SimpleNamespace(mimeData=lambda: md))
+    assert [os.path.basename(u) for u in got] == ["a.torrent", "B.TORRENT"]
+    assert said and "torrent" in said[0][1].lower()
