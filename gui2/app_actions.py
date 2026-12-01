@@ -268,15 +268,31 @@ class ActionsMixin:
             t.move_total = utils.tree_size(cur)
             t.move_done = 0
             t.moving = True                    # the card: "Moving…", Resume waits
+            # A finished torrent that seeds has its files open in aria2, and
+            # Windows will not move a folder with a file in it open: "Move
+            # failed - [WinError 32]" (2026-12-01). Its run lets go first, and
+            # it seeds again from the new folder (_finish_moves).
+            held = _torrent.is_torrent_task(t.url, t.filename)
+            seeding = held and getattr(t, "_worker_alive", False)
+            if seeding:
+                t.request_pause()
 
             def move():
                 try:
+                    if held:
+                        end = time.monotonic() + 60
+                        while getattr(t, "_worker_alive", False) and time.monotonic() < end:
+                            time.sleep(0.2)
+                        if getattr(t, "_worker_alive", False):
+                            raise RuntimeError("the torrent did not stop seeding")
+                        _torrent._let_go(t)     # closed and forgotten by aria2
+                        t.status = T.COMPLETED  # its run's pause said Paused
                     utils.move_with_progress(
                         cur, target, lambda n: setattr(t, "move_done", n))
                     said = ""
                 except Exception as e:          # never leave it "Moving…"
                     said = str(e) or type(e).__name__
-                self._moves.append((t, target, dest_dir, said, False))   # _finish_moves
+                self._moves.append((t, target, dest_dir, said, "seed" if seeding else False))
 
             threading.Thread(target=move, name="move", daemon=True).start()
             self.refresh()
@@ -325,7 +341,13 @@ class ActionsMixin:
                 self._toasts.show("error", "Move failed", said)
             else:
                 self._moved(t, target, dest_dir)
-            if resume:                      # paused for the move: on again, where it is
+            if resume == "seed":
+                # seeding before the move: again, from where its files are now.
+                # aria2 dropped the control file as it finished, and takes
+                # files on disk as done only after a hash check.
+                t.force_recheck = True
+                self.queue.run_again(t)
+            elif resume:                    # paused for the move: on again, where it is
                 self.queue.resume_task(t)
 
     def _moved(self, t, target, dest_dir):

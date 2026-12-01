@@ -292,6 +292,51 @@ def test_a_seeding_torrent_does_not_keep_a_new_one_waiting(daemon, tmp_path, mon
             next(s, None)
 
 
+def test_a_seeding_torrent_is_moved_and_seeds_from_its_new_folder(pack, daemon, tmp_path, monkeypatch):
+    """aria2 keeps a seeding torrent's files open, and "Move to…" copied
+    them as they were: Windows refused, "Move failed - [WinError 32] The
+    process cannot access the file because it is being used by another
+    process" (the user's screenshot, 2026-12-01): a folder is not renamed
+    while a file in it is open. The seeding run lets go,
+    the files move, and it seeds again from there after a hash check."""
+    import types
+    from collections import deque
+    from PySide6 import QtWidgets
+    from gui2.app_actions import ActionsMixin
+    from queue_manager import QueueManager
+    monkeypatch.setattr(utils, "SEED_ENABLED", True)
+    monkeypatch.setattr(utils, "SEED_RATIO", 0.0)
+    monkeypatch.setattr(utils, "SEED_MINUTES", 0)
+    out, dest = tmp_path / "downloads", tmp_path / "elsewhere"
+    out.mkdir()
+    dest.mkdir()
+    qm = QueueManager(queues=[{"name": "Main", "max_concurrent": 3}])
+    t = T.DownloadTask(pack["torrent"], str(out / "Pack.torrent"))
+    toasts = []
+    win = types.SimpleNamespace(queue=qm, _moves=deque(), save_dir=str(out),
+                                refresh=lambda: None, _save_state=lambda: None,
+                                _toasts=types.SimpleNamespace(show=lambda *a, **k: toasts.append(a)))
+    win._moved = lambda *a: ActionsMixin._moved(win, *a)
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getExistingDirectory",
+                        staticmethod(lambda *a, **k: str(dest)))
+    try:
+        qm.add_task(t)
+        assert _wait(lambda: t.seeding, 60), (t.status, t.error)
+        ActionsMixin._move_task_files(win, t)
+        assert _wait(lambda: win._moves, 60), "the move never ended"
+        ActionsMixin._finish_moves(win)
+        assert not [a for a in toasts if a[0] == "error"], toasts
+        moved = (dest / "Pack" / "first.bin").read_bytes() + (dest / "Pack" / "second.bin").read_bytes()
+        assert moved == pack["payload"]
+        assert not (out / "Pack").exists()
+        assert _wait(lambda: t.seeding and t.status == T.COMPLETED, 60), (t.status, t.error)
+        assert os.path.dirname(t.save_path) == str(dest)
+    finally:
+        t.request_cancel()
+        _wait(lambda: not getattr(t, "_worker_alive", False), 30)
+        qm.shutdown()
+
+
 def test_a_torrent_held_with_the_old_allocation_is_added_again(swarm, daemon, tmp_path, monkeypatch):
     """Registered with file-allocation=none (before trunc), a torrent writes
     zeros into every gap on NTFS for as long as aria2 holds it: a changeOption
