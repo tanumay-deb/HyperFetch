@@ -206,3 +206,38 @@ def test_the_file_the_app_starts_with_joins_the_rest():
     DownloadAppV2._drain_pending(win)
     assert asked == [] and got == [["C:/t/%02d.torrent" % i for i in range(20)]]
     assert "_open_at_start(open_target)" in inspect.getsource(app_mod.run_v2)
+
+
+def test_a_drop_of_only_other_files_adds_nothing():
+    """Qt fills a file drop's text with the files' addresses: with every
+    file left out, the text fallback added one download of
+    "file:///…/clip.mp4\nfile:///…/b.mp4" (review, 2026-12-01)."""
+    _qapp()
+    from PySide6.QtCore import QMimeData, QUrl
+    from gui2.app import DownloadAppV2
+    md = QMimeData()
+    md.setUrls([QUrl.fromLocalFile("C:/v/clip.mp4"), QUrl.fromLocalFile("C:/v/b.mp4")])
+    got, said = [], []
+    win = types.SimpleNamespace(
+        _drag_overlay=types.SimpleNamespace(hide=lambda: None),
+        _toasts=types.SimpleNamespace(show=lambda *a, **k: said.append(a[1:])),
+        _add_many=lambda urls, **k: got.extend(urls),
+        _add_download=lambda url, *a, **k: got.append(url))
+    DownloadAppV2.dropEvent(win, types.SimpleNamespace(mimeData=lambda: md))
+    assert [u for u in got if u] == [] and said
+
+
+def test_a_link_dragged_as_text_is_still_added():
+    _qapp()
+    from PySide6.QtCore import QMimeData
+    from gui2.app import DownloadAppV2
+    md = QMimeData()
+    md.setText("  https://example.test/f.zip ")
+    got = []
+    win = types.SimpleNamespace(
+        _drag_overlay=types.SimpleNamespace(hide=lambda: None),
+        _toasts=types.SimpleNamespace(show=lambda *a, **k: None),
+        _add_many=lambda urls, **k: got.extend(urls),
+        _add_download=lambda url, *a, **k: got.append(url))
+    DownloadAppV2.dropEvent(win, types.SimpleNamespace(mimeData=lambda: md))
+    assert got == ["https://example.test/f.zip"]

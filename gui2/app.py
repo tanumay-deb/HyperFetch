@@ -1865,7 +1865,9 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         if skipped:
             self._toasts.show("info", "Not added",
                               "Only .torrent files can be added from this PC")
-        if not urls and md.hasText():
+        # text only when nothing else came: Qt fills a file drop's text with
+        # the files' addresses, which left out above came back as one link
+        if not md.urls() and md.hasText():
             urls = [md.text().strip()]
         self._add_many(urls)
 
