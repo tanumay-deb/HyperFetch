@@ -60,11 +60,23 @@ CONCURRENCY_HEADROOM = 4
 MIN_CONCURRENT = 8
 
 
-def max_concurrent():
-    """How many downloads the daemon may run at once."""
+def max_concurrent(seeding=0):
+    """How many downloads the daemon may run at once, plus a place for each
+    of the `seeding` torrents: aria2 counts one that only seeds as running,
+    the app does not (it gave its slot back). With seeding unlimited, 8
+    finished torrents held every place, and each new one waited inside aria2
+    with no peers and was read as stalled, for hours (2026-12-01)."""
     return max(MIN_CONCURRENT,
                int(getattr(utils, "MAX_CONCURRENT_DOWNLOADS", 0) or 0)
-               + CONCURRENCY_HEADROOM)
+               + CONCURRENCY_HEADROOM) + seeding
+
+
+def _seeding(entry):
+    """A tellActive entry that has all it was asked for and only shares."""
+    if str(entry.get("seeder") or "").lower() == "true":
+        return True
+    total = int(entry.get("totalLength") or 0)
+    return total > 0 and int(entry.get("completedLength") or 0) == total
 
 
 class Aria2Error(RuntimeError):
@@ -507,8 +519,12 @@ class Aria2Daemon:
         if not (self.port and self.secret):
             return
         try:
+            active = self._post(self.port, self.secret, "aria2.tellActive",
+                                [["completedLength", "totalLength", "seeder"]],
+                                timeout=3) or []
+            seeds = sum(1 for a in active if isinstance(a, dict) and _seeding(a))
             self._post(self.port, self.secret, "aria2.changeGlobalOption",
-                       [{"max-concurrent-downloads": str(max_concurrent())}],
+                       [{"max-concurrent-downloads": str(max_concurrent(seeds))}],
                        timeout=3)
         except Exception as e:
             log.debug("could not update daemon concurrency: %s", e)

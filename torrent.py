@@ -119,6 +119,7 @@ def sent_this_session():
 # recovered. Polling status ~3x less often removes the congestion without
 # making pause or cancel any slower.
 STATUS_POLL = 1.0
+ROOM_EVERY = 5.0      # seconds between asks for a place while aria2 holds it waiting
 # aria2 refuses to touch an existing payload that has no .aria2 control file: it
 # cannot tell finished bytes from garbage, so it stops rather than truncate.
 _CTL_MISSING = re.compile(r"control file.*does not exist", re.I)
@@ -1716,6 +1717,7 @@ class TorrentDownloader:
         self._gid = None          # aria2 download id, when driven over RPC
         self._sent_at = (None, 0)  # (gid, uploadLength) at its last poll
         self._stall_since = None  # when this torrent last earned its slot
+        self._room_at = float("-inf")  # when it last asked aria2 for a place
         self._stall_bytes = -1
         self._noseed_since = None  # when it last had a seeder or new bytes
         self._noseed_bytes = -1
@@ -2885,6 +2887,15 @@ class TorrentDownloader:
                                     or f"torrent failed: {msg}")
                 log.info("torrent ended (%s): %s", status, self.t.filename)
                 return top
+
+            if status == "waiting" and time.monotonic() - self._room_at >= ROOM_EVERY:
+                # Waiting inside aria2: its places are full, and a seeding
+                # torrent holds one there though the app counts it done.
+                self._room_at = time.monotonic()
+                try:
+                    d.apply_concurrency()
+                except Exception as e:
+                    log.debug("could not ask aria2 for room for %s: %s", self.t.filename, e)
 
             reason = self._stuck_reason()
             if reason:

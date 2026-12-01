@@ -668,12 +668,14 @@ def test_raising_the_limit_reaches_a_running_daemon(monkeypatch):
     d = aria2d.Aria2Daemon()
     d.port, d.secret = 6800, "s"
     sent = []
-    monkeypatch.setattr(d, "_post",
-                        lambda p, s, m, params, **k: sent.append((m, params)) or {})
+    # one torrent seeding (aria2 counts it as running), one still downloading
+    active = [{"completedLength": "50", "totalLength": "50", "seeder": "true"},
+              {"completedLength": "10", "totalLength": "50", "seeder": "false"}]
+    monkeypatch.setattr(d, "_post", lambda p, s, m, params, **k: sent.append((m, params))
+                        or (active if m == "aria2.tellActive" else "OK"))
     d.apply_concurrency()
-    method, params = sent[0]
-    assert method == "aria2.changeGlobalOption"
-    assert params[0]["max-concurrent-downloads"] == str(aria2d.max_concurrent())
+    (params,) = [p for m, p in sent if m == "aria2.changeGlobalOption"]
+    assert params[0]["max-concurrent-downloads"] == str(aria2d.max_concurrent() + 1)
 
 
 # ------------------------------------------- re-attaching to a live daemon

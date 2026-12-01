@@ -249,6 +249,49 @@ def test_a_seeding_torrent_removed_leaves_no_control_file(request, daemon, tmp_p
     assert sorted(p.name for p in out.iterdir()) == ["Pack"]
 
 
+def test_a_seeding_torrent_does_not_keep_a_new_one_waiting(daemon, tmp_path, monkeypatch):
+    """aria2 counts a seeding torrent as running; the app does not - it gave
+    its slot back. With seeding unlimited, 8 finished torrents held every
+    place aria2 had, and each new torrent waited inside it with no peers and
+    was read as stalled, for hours (the user's app, 2026-12-01)."""
+    monkeypatch.setattr(aria2d, "MIN_CONCURRENT", 1)
+    monkeypatch.setattr(aria2d, "CONCURRENCY_HEADROOM", 0)
+    monkeypatch.setattr(utils, "MAX_CONCURRENT_DOWNLOADS", 1, raising=False)
+    monkeypatch.setattr(utils, "SEED_ENABLED", True)
+    monkeypatch.setattr(utils, "SEED_RATIO", 0.0)            # no ratio, no time:
+    monkeypatch.setattr(utils, "SEED_MINUTES", 0)            # it seeds for ever
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    swarms = [_swarm(tmp_path / "a", "First.bin", os.urandom(3 * PIECE + 7)),
+              _swarm(tmp_path / "b", "Second.bin", os.urandom(3 * PIECE + 9))]
+    a, b = (next(s) for s in swarms)
+    out = tmp_path / "downloads"
+    out.mkdir()
+    runs = []
+
+    def start(t):
+        done = threading.Event()
+        threading.Thread(target=lambda: (torrent.TorrentDownloader(t).run(), done.set()),
+                         daemon=True).start()
+        runs.append((t, done))
+
+    first = T.DownloadTask(a["torrent"], str(out / "First.torrent"))
+    second = T.DownloadTask(b["torrent"], str(out / "Second.torrent"))
+    try:
+        start(first)
+        assert _wait(lambda: first.seeding, 60), (first.status, first.error)
+        start(second)                    # both seed for ever: a run never ends
+        assert _wait(lambda: second.status == T.COMPLETED, 40), (
+            second.status, second.error, second.downloaded)
+        assert (out / "Second.bin").read_bytes() == b["payload"]
+    finally:
+        for t, done in runs:
+            t.request_cancel()
+            done.wait(30)
+        for s in swarms:
+            next(s, None)
+
+
 def test_a_torrent_held_with_the_old_allocation_is_added_again(swarm, daemon, tmp_path, monkeypatch):
     """Registered with file-allocation=none (before trunc), a torrent writes
     zeros into every gap on NTFS for as long as aria2 holds it: a changeOption
