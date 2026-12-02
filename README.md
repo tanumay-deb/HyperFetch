@@ -22,6 +22,7 @@ browser extension that sends your downloads straight to the app.
 - **Updates itself** — checks GitHub once a day, downloads the new version, checks it against the SHA-256 GitHub lists, and asks before installing.
 - **Track everything** — every completed download is logged with lifetime totals and stats, and the status bar shows what this session has downloaded and uploaded.
 - **Privacy & control** — speed limits, a global proxy, encrypted DNS lookups (DNS-over-HTTPS), a local relay that gets past a provider's site block, UPnP, optional SHA-256 checks, and keeping the PC awake while downloading.
+- **Send feedback** — the "Send feedback" link in the status bar (or Settings → About) opens a short, anonymous Google Form in your browser, with the app version and Windows version filled in. Nothing is sent unless you submit the form, and no sign-in is needed.
 
 ## Install
 

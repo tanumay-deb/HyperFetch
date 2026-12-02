@@ -1,6 +1,6 @@
 # Privacy Policy — HyperFetch
 
-**Last updated: 6 October 2026.** The same policy is published at
+**Last updated: 1 December 2026.** The same policy is published at
 <https://tanumay-deb.github.io/HyperFetch/privacy.html>.
 
 HyperFetch is a desktop download accelerator plus a companion browser
@@ -109,6 +109,13 @@ It listens on `127.0.0.1`, your own machine. Only if you allow home-network
 access for the web client (Settings → Web Client) does it also listen on your
 local network, behind the password you set. It sends no telemetry and no
 usage data.
+
+**Send feedback.** The "Send feedback" link (in the status bar, and in
+Settings → About) and, after a normal uninstall, the uninstaller open a short
+Google Form in your web browser, with the application's version and your
+Windows version filled in. Nothing is sent unless you submit the form. What
+you submit goes to Google Forms, which Google's privacy policy covers, and is
+read by the developer; the form asks for no email address and no sign-in.
 
 Delete `%APPDATA%\HyperFetch\` to remove everything the application stored.
 

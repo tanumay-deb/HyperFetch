@@ -32,7 +32,8 @@ hyperfetch = "main:main"
 # refuses a flat layout with this many top-level modules).
 [tool.setuptools]
 py-modules = [
-    "main", "api_server", "aria2d", "crash_reporter", "doh", "downloader", "history",
+    "main", "api_server", "aria2d", "crash_reporter", "doh", "downloader", "feedback",
+    "history",
     "hls", "lines", "pairing", "plain_errors", "queue_manager", "scrape", "swarm", "task",
     "third_party", "torrent", "trackers", "unblock", "updater", "upnp", "utils",
     "web_auth", "yt_dl",

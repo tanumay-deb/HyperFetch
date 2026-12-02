@@ -6,6 +6,7 @@ palette, DownloadAppV2._reskin; nothing else stops).
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QToolButton
 
+import feedback
 import task as T
 from gui.icons import themed_icon
 from gui.theme import APP_VERSION, human_size
@@ -53,6 +54,13 @@ class StatusBar(QFrame):
         self.totals.setToolTip("Downloaded and uploaded since HyperFetch was opened")
         h.addWidget(self.totals)
         h.addStretch(1)
+        self.feedback = None
+        if feedback.available():                # no form set: no link
+            self.feedback = QLabel(f'<a href="#" style="color:{COLORS["muted"]};">Send feedback</a>')
+            self.feedback.setCursor(Qt.PointingHandCursor)
+            self.feedback.setToolTip("Opens a short, anonymous form in your browser")
+            self.feedback.linkActivated.connect(lambda _href: feedback.open_form(APP_VERSION))
+            h.addWidget(self.feedback)
         h.addWidget(QLabel(f"v{APP_VERSION}"))
         to = "light" if active_theme() == "dark" else "dark"
         self.theme_btn = QToolButton()

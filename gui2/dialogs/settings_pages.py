@@ -15,6 +15,7 @@ from PySide6.QtCore import Qt, QTime, QTimer
 import os
 
 import crash_reporter
+import feedback
 import utils
 
 from gui.theme import APP_VERSION
@@ -745,7 +746,13 @@ class PageBuilderMixin:
         lic.clicked.connect(self._show_license)
         cred = QPushButton("Credits"); cred.setObjectName("ghost")
         cred.clicked.connect(self._show_credits)
-        links.addWidget(lic); links.addWidget(cred); links.addStretch()
+        links.addWidget(lic); links.addWidget(cred)
+        self.feedback_btn = None
+        if feedback.available():            # HyperFetch has no Help menu: here
+            self.feedback_btn = QPushButton("Send feedback…"); self.feedback_btn.setObjectName("ghost")
+            self.feedback_btn.clicked.connect(lambda *_: feedback.open_form(APP_VERSION))
+            links.addWidget(self.feedback_btn)
+        links.addStretch()
         g.addLayout(links)
         v.addWidget(f); v.addStretch()
         return sa

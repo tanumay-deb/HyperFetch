@@ -18,6 +18,10 @@
 #endif
 #define AppPublisher "HyperFetch"
 #define AppExe "HyperFetch.exe"
+; The feedback form for the uninstall survey: its pre-filled link up to the
+; version's value, "What's this about?" set to Uninstalling. Empty: no survey.
+; The same form as feedback.FORM_URL (tests/test_feedback.py).
+#define FeedbackUrl "https://docs.google.com/forms/d/e/1FAIpQLScLqrKhQdzWFf-WDcPGnhX1xlfbJJ6C1N5YW5JVjjpjeBQoKg/viewform?usp=pp_url&entry.1901519186=Uninstalling&entry.645232226="
 
 [Setup]
 AppId={{8F3C1A92-5D44-4E27-9C61-2B7A0E5F1D33}
@@ -96,3 +100,17 @@ Name: "{userstartup}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: startup
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Launch {#AppName}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+// After a normal uninstall, the feedback form, with "Uninstalling" and the
+// version filled in. Through explorer.exe, so the browser runs as the user
+// and not with the uninstaller's admin rights (ShellExecAsOriginalUser is not
+// there while uninstalling). Nothing is sent: the person sees the form.
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  ResultCode: Integer;
+begin
+  if (CurUninstallStep = usPostUninstall) and not UninstallSilent and ('{#FeedbackUrl}' <> '') then
+    Exec(ExpandConstant('{win}\explorer.exe'), '"{#FeedbackUrl}{#AppVersion}"', '',
+         SW_SHOWNORMAL, ewNoWait, ResultCode);
+end;
