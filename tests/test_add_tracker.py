@@ -172,3 +172,22 @@ def test_trackers_loaded_for_a_paused_torrent_say_when_they_will_be_used(monkeyp
     toasts, _ = _add_magnet_again(t, monkeypatch)
     assert t.trackers_changed is True
     assert "next time it starts" in toasts[-1][2]
+
+
+def test_a_private_magnet_takes_no_added_trackers(tmp_path, monkeypatch):
+    """A private torrent may announce to its own trackers only (BEP 27): a
+    .torrent one refused added trackers, a magnet one took them into its
+    tr= list, which the engine treats as the torrent's own and announces to
+    (torrent retest, 2026-12-02)."""
+    import utils
+    from test_sorting import make_torrent
+    monkeypatch.setattr(utils, "app_data_dir", lambda: str(tmp_path))
+    meta = make_torrent(tmp_path / "p.torrent", "p", length=1, private=True,
+                        trackers=["https://private.example/pk/announce"])
+    ih, kept = torrent.keep_torrent(open(meta, "rb").read())   # its details, fetched
+    assert kept
+    url = "magnet:?xt=urn:btih:%s&dn=p&tr=https%%3A%%2F%%2Fprivate.example%%2Fpk%%2Fannounce" % ih
+    t = T.DownloadTask(url, str(tmp_path / "p"), filename="p")
+    t.status = T.DOWNLOADING
+    assert torrent.add_trackers(t, ["udp://public.example:1337/announce"]) == ([], False)
+    assert t.url == url and not getattr(t, "trackers_changed", False)

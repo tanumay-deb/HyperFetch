@@ -627,14 +627,16 @@ def add_trackers(task, trackers):
     once (it is downloading) or on its next start (paused, queued, seeding).
     A private torrent takes none: it may only talk to its own (BEP 27).
     """
+    if is_private_task(task):
+        # a magnet's too, once its details are in: they went into its tr=
+        # list, which the engine treats as the torrent's own (2026-12-02)
+        return [], False
     if is_magnet(task.url):
         url, added = merge_magnet_trackers(task.url, trackers, first=True)
         if not added:
             return [], False
         task.url = url                     # saved with the task
     else:
-        if is_private_task(task):
-            return [], False
         known = {tr.lower() for tr in trackers_of(task)}
         added, seen = [], set()
         for tr in trackers or []:
