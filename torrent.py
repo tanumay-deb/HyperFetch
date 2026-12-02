@@ -120,6 +120,7 @@ def sent_this_session():
 # making pause or cancel any slower.
 STATUS_POLL = 1.0
 ROOM_EVERY = 5.0      # seconds between asks for a place while aria2 holds it waiting
+PEERS_POLL = 5.0      # seconds between reads of which peers are connected (getPeers)
 # aria2 refuses to touch an existing payload that has no .aria2 control file: it
 # cannot tell finished bytes from garbage, so it stops rather than truncate.
 _CTL_MISSING = re.compile(r"control file.*does not exist", re.I)
@@ -1718,6 +1719,7 @@ class TorrentDownloader:
         self._sent_at = (None, 0)  # (gid, uploadLength) at its last poll
         self._stall_since = None  # when this torrent last earned its slot
         self._room_at = float("-inf")  # when it last asked aria2 for a place
+        self._peers_at = float("-inf")  # when it last read the connected peers
         self._stall_bytes = -1
         self._noseed_since = None  # when it last had a seeder or new bytes
         self._noseed_bytes = -1
@@ -1901,6 +1903,25 @@ class TorrentDownloader:
         says how old they are once the torrent stops."""
         self.t.file_progress = _file_rows(d.call("aria2.getFiles", gid))
         self.t.files_at = time.time()
+
+    def _connected(self, d, gid, st):
+        """How many peers are connected. aria2's "connections" counts the
+        ones it is still trying to reach too: a big swarm read 133 against 28
+        connected, and the card said "82 peers" while the drawer listed four
+        (2026-12-02). The peers getPeers lists are the connected ones; read
+        every PEERS_POLL, the last count kept between. When the list cannot
+        be had, "connections" as before."""
+        now = time.monotonic()
+        if now - self._peers_at < PEERS_POLL:
+            return self.t.tor_conns
+        self._peers_at = now
+        try:
+            peers = d.call("aria2.getPeers", gid)
+        except Exception:
+            peers = None
+        if isinstance(peers, list):
+            return len(peers)
+        return int(st.get("connections") or 0)
 
     def _forget_run_state(self):
         """Clear what a run says about itself: seeding, rechecking.
@@ -2654,7 +2675,7 @@ class TorrentDownloader:
                         if self._disk_guard(total, out_dir):
                             self._rpc_remove(d, cur, force=True)
                             return top
-            self.t.tor_conns = int(st.get("connections") or 0)
+            self.t.tor_conns = self._connected(d, cur, st)
             self.t.tor_seeds = int(st.get("numSeeders") or 0)
             if st.get("status") == "active" and not getattr(self.t, "seeding", False):
                 # What the queue ranks it by while it waits (swarm.py). Only while

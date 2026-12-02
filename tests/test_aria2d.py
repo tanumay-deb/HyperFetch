@@ -1120,3 +1120,36 @@ def test_torrents_can_be_kept_off_the_proxy(tmp_path, monkeypatch):
     monkeypatch.setattr(utils, "PROXIES", PROXY)
     monkeypatch.setattr(utils, "PROXY_TORRENTS", False)
     assert not [a for a in _opts(tmp_path, monkeypatch) if a.startswith("--all-proxy")]
+
+
+def test_peers_are_the_connected_ones_not_every_attempt(tmp_path, monkeypatch):
+    """aria2's "connections" counts the peers it is still trying to reach: a
+    big swarm read 133 against 28 connected, and the card said "82 peers"
+    while the drawer listed four (the user's screenshot, 2026-12-02). The
+    peers it lists (getPeers) are the connected ones."""
+    import swarm
+    payload = str(tmp_path / "Movie.mkv")
+    open(payload, "w").close()
+    t = _task(tmp_path)
+    seen = []
+
+    class Swarm(_FakeDaemon):
+        def call(self, method, *params, **kw):
+            if method == "aria2.tellStatus":
+                seen.append((t.tor_conns, swarm.counts(t, 0)[:2]))
+            if method == "aria2.getPeers":
+                return ([{"seeder": "true"}] * 12) + ([{"seeder": "false"}] * 16)
+            return super().call(method, *params, **kw)
+
+    monkeypatch.setattr(torrent, "PEERS_POLL", 0, raising=False)
+    monkeypatch.setattr(utils, "app_data_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(torrent, "POLL", 0)
+    monkeypatch.setattr(torrent, "STATUS_POLL", 0)
+    active = {"status": "active", "completedLength": "500", "totalLength": "1000",
+              "connections": "133", "numSeeders": "12", "files": [{"path": payload}]}
+    monkeypatch.setattr(aria2d, "DAEMON", Swarm([dict(active), dict(active),
+        {"status": "complete", "completedLength": "1000", "totalLength": "1000",
+         "connections": "0", "numSeeders": "0", "files": [{"path": payload}]}]))
+    torrent.TorrentDownloader(t)._run_rpc()
+    assert (28, (12, 16)) in seen, seen
+    assert all(c != 133 for c, _ in seen), "connection attempts were counted as peers"
