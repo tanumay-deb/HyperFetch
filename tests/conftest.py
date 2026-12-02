@@ -100,6 +100,19 @@ def no_stray_workers():
 
 
 @pytest.fixture(autouse=True)
+def no_reaping(request, monkeypatch):
+    """No test kills a real aria2c. _reap_others kills every aria2c started
+    from the app's own aria2c.exe that it does not track, and the suite runs
+    from the same checkout as a source build of the app: an attach test
+    reaped the running app's engine (2026-12-02, tests/test_no_reaping.py).
+    A test of the reaping itself is marked real_reap and fakes the rest."""
+    if request.node.get_closest_marker("real_reap"):
+        return
+    import aria2d
+    monkeypatch.setattr(aria2d.Aria2Daemon, "_reap_others", lambda self: None)
+
+
+@pytest.fixture(autouse=True)
 def isolate_appdata(tmp_path, monkeypatch):
     """Redirect app-data to a temp dir for every test."""
     d = tmp_path / "appdata"

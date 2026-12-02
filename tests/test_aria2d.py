@@ -882,6 +882,7 @@ def test_only_our_own_aria2_binary_is_reaped(monkeypatch):
     assert sorted(aria2d._our_aria2_pids()) == [111, 333]
 
 
+@pytest.mark.real_reap
 def test_reaping_spares_the_daemon_we_are_using(monkeypatch):
     d = aria2d.Aria2Daemon()
     d.pid = 111
