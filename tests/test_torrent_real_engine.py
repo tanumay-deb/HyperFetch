@@ -364,8 +364,14 @@ def test_a_torrent_held_with_the_old_allocation_is_added_again(swarm, daemon, tm
     finally:
         utils.global_limiter.set_limit(was)
     assert t.status == T.PAUSED, (t.status, t.error)
-    held, = [w["gid"] for w in daemon.call("aria2.tellWaiting", 0, 100, ["gid", "status"])
-             if w["status"] == "paused"]
+    # aria2.pause returns before the download has paused (it tells the
+    # tracker first): read at once, the list was empty now and then (CI
+    # ubuntu/py3.10, 2026-11-26, "not enough values to unpack")
+    paused = lambda: [w["gid"] for w in daemon.call("aria2.tellWaiting", 0, 100,
+                                                    ["gid", "status"])
+                      if w["status"] == "paused"]
+    assert _wait(paused, 10), "aria2 never reported it paused"
+    held, = paused()
     assert daemon.call("aria2.getOption", held)["file-allocation"] == "none"
     if sys.platform == "win32":
         assert not os.stat(out / "Payload.bin").st_file_attributes & 0x200
