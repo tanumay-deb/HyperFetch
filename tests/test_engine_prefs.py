@@ -32,11 +32,14 @@ def test_a_time_limit_can_be_combined_with_the_ratio(monkeypatch):
     assert "--seed-ratio=1.5" in o and "--seed-time=30" in o
 
 
-def test_seeding_with_no_limits_does_not_become_seed_forever(monkeypatch):
-    """aria2 reads --seed-ratio=0 as 'seed indefinitely'. Clearing both boxes
-    must not silently opt the user into that."""
+def test_seeding_with_no_limits_seeds_as_settings_says(monkeypatch):
+    """Settings labels both boxes "0 = no limit", and with both at 0 the
+    engine was told 1.0: finished torrents stopped seeding at one copy
+    (the user's settings, 2026-12-02). aria2 reads --seed-ratio=0.0 with no
+    --seed-time as "seed indefinitely"."""
     o = _opts(monkeypatch, SEED_ENABLED=True, SEED_RATIO=0, SEED_MINUTES=0)
-    assert "--seed-ratio=1.0" in o
+    assert "--seed-ratio=0.0" in o
+    assert not [x for x in o if x.startswith("--seed-time")]
 
 
 def test_preview_priority_is_opt_in(monkeypatch):
@@ -181,7 +184,7 @@ def test_no_time_limit_is_said_as_one_too_long_to_reach(monkeypatch):
     o = _live(monkeypatch, SEED_ENABLED=True, SEED_RATIO=1.5, SEED_MINUTES=0)
     assert o["seed-time"] == torrent.SEED_TIME_NONE and o["seed-ratio"] == "1.5"
     o = _live(monkeypatch, SEED_ENABLED=True, SEED_RATIO=0.0, SEED_MINUTES=0)
-    assert o["seed-ratio"] == "1.0", "as preference_opts: two cleared boxes are not forever"
+    assert (o["seed-ratio"], o["seed-time"]) == ("0.0", torrent.SEED_TIME_NONE),         "as preference_opts: both boxes at 0 is no limit, as Settings says"
 
 
 def test_a_running_daemon_is_sent_them(monkeypatch):
