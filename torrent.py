@@ -194,12 +194,8 @@ def proxy_refused():
 
 
 def preference_opts():
-    """aria2 options that come from user settings, shared by both engines.
-
-    Kept in one place so the per-torrent subprocess and the shared daemon cannot
-    drift apart — a setting that works on one engine and silently does nothing
-    on the other is worse than not having it.
-    """
+    """aria2 options that come from user settings, for the daemon's command
+    line; live_preferences says the same to a daemon already running."""
     opts = [f"--bt-request-peer-speed-limit={PEER_SPEED_TARGET}"]
     if not getattr(utils, "SEED_ENABLED", False):
         opts.append("--seed-time=0")          # stop the moment it completes
@@ -1411,21 +1407,6 @@ def aria2c_path():
     return shutil.which("aria2c")
 
 
-# ---- aria2c progress line parsing -----------------------------------------
-# e.g. "[#7d6f3a 12MiB/100MiB(12%) CN:5 SD:2 DL:2.0MiB ETA:44s]"
-_UNITS = {"B": 1, "KIB": 1024, "MIB": 1024**2, "GIB": 1024**3, "TIB": 1024**4,
-          "KB": 1000, "MB": 1000**2, "GB": 1000**3, "TB": 1000**4}
-_PROG_RE = re.compile(
-    r"([\d.]+)\s*([KMGT]?i?B)\s*/\s*([\d.]+)\s*([KMGT]?i?B)\s*\((\d+)%\)", re.I)
-
-
-def _to_bytes(num, unit):
-    try:
-        return int(float(num) * _UNITS.get(unit.upper(), 1))
-    except (ValueError, TypeError):
-        return 0
-
-
 def apply_metadata(task, torrent_path):
     """Fill in a task's name/size/file list from a .torrent on disk.
 
@@ -1797,15 +1778,8 @@ class TorrentDownloader:
 
     # ------------------------------------------------------------- RPC engine
     def _run_rpc(self):
-        """Drive the download through the shared aria2 daemon.
-
-        Behaviour is deliberately identical to the subprocess engine — same
-        status transitions, same name/save_path resolution, same artifact
-        cleanup — so the two are interchangeable while the RPC path proves
-        itself. What differs is invisible to the task: one warm DHT table and
-        one forwardable listen port shared by every torrent, and status read as
-        JSON instead of scraped from stdout.
-        """
+        """Drive the download through the shared aria2 daemon: one warm DHT
+        table and one listen port for every torrent, status read as JSON."""
         import aria2d
 
         self._started = time.time()
