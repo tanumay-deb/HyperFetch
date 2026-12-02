@@ -215,3 +215,23 @@ def test_a_queued_magnet_shows_the_torrents_name_once_resolved(env, monkeypatch)
     _prefetcher([t], _Daemon(), monkeypatch)._tick()
     assert t.filename == "Show.S01"
     assert t.total_size == 900
+
+
+def test_a_magnet_removed_while_its_details_come_gives_its_place_back(env, monkeypatch):
+    """_reap walked the tasks still listed only: a magnet removed while its
+    metadata was being fetched kept one of META_MAX places, and its fetch,
+    for the rest of the session - four such, and no magnet's details were
+    fetched ahead again (torrent retest, 2026-12-02)."""
+    d = _Daemon()
+    tasks = [_magnet(n) for n in range(1, torrent.META_MAX + 1)]
+    p = _prefetcher(tasks, d, monkeypatch)
+    p._tick()
+    assert len(p._active) == torrent.META_MAX
+    gone = list(tasks)
+    tasks.clear()                                   # all removed from the list
+    p._reap()
+    assert p._active == {}, "removed magnets still hold their places"
+    assert sorted(set(d.removed)) == sorted("gid%d" % n for n in range(1, len(gone) + 1))
+    tasks.append(_magnet(9))                        # a new one gets fetched
+    p._tick()
+    assert [a["uris"] for a in d.added][-1] == [tasks[0].url]

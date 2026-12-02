@@ -1581,7 +1581,17 @@ class MetadataPrefetcher:
         except Exception:
             return
         now = time.time()
-        for t in list(self._tasks_fn() or []):
+        listed = list(self._tasks_fn() or [])
+        # removed from the list while its details came: its place and its
+        # fetch went on for the session, and after META_MAX of them nothing
+        # was fetched ahead again (2026-12-02)
+        for tid in set(self._active) - {getattr(t, "id", None) for t in listed}:
+            gid, _ = self._active.pop(tid)
+            try:
+                self._drop(d, gid)
+            except Exception:
+                pass
+        for t in listed:
             entry = self._active.get(getattr(t, "id", None))
             if not entry:
                 continue
