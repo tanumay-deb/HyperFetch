@@ -287,6 +287,13 @@ class ActionsMixin:
                             raise RuntimeError("the torrent did not stop seeding")
                         _torrent._let_go(t)     # closed and forgotten by aria2
                         t.status = T.COMPLETED  # its run's pause said Paused
+                        # aria2 writes a control file as the seeding stops; it
+                        # stayed in the old folder. It seeds again after a
+                        # hash check, so it needs none.
+                        try:
+                            os.remove(cur + ".aria2")
+                        except FileNotFoundError:
+                            pass
                     utils.move_with_progress(
                         cur, target, lambda n: setattr(t, "move_done", n))
                     said = ""

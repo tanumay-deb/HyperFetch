@@ -328,7 +328,9 @@ def test_a_seeding_torrent_is_moved_and_seeds_from_its_new_folder(pack, daemon, 
         assert not [a for a in toasts if a[0] == "error"], toasts
         moved = (dest / "Pack" / "first.bin").read_bytes() + (dest / "Pack" / "second.bin").read_bytes()
         assert moved == pack["payload"]
-        assert not (out / "Pack").exists()
+        # its control file too: aria2 writes one as the seeding stops, and it
+        # stayed in the old folder (C: -> D:, real engine, 2026-12-02)
+        assert sorted(p.name for p in out.iterdir() if p.name.startswith("Pack")) == []
         assert _wait(lambda: t.seeding and t.status == T.COMPLETED, 60), (t.status, t.error)
         assert os.path.dirname(t.save_path) == str(dest)
     finally:
