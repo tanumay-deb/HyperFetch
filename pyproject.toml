@@ -7,7 +7,7 @@ name = "hyperfetch"
 version = "2.0.0"
 description = "A multi-segment download accelerator with a desktop GUI and browser-extension integration."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [{ name = "Tanumay Goswami" }]
 keywords = ["download-manager", "downloader", "hls", "torrent", "yt-dlp", "pyside6"]

@@ -34,7 +34,7 @@ works on a clean machine, and from then on the app updates itself
 PC"* on first run → **More info → Run anyway**.) Prefer no install? Grab the
 `-portable.zip`, extract it, and run `HyperFetch.exe` inside the folder.
 
-**Developers / other OS (needs Python 3.10+):**
+**Developers / other OS (needs Python 3.11+):**
 
 ```powershell
 pipx install git+https://github.com/tanumay-deb/HyperFetch.git
