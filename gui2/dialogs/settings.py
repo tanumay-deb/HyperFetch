@@ -48,6 +48,7 @@ class SettingsDialogV2(PageBuilderMixin, QDialog):
         nv_lay = QVBoxLayout(nav_container); nv_lay.setContentsMargins(8, 10, 8, 10); nv_lay.setSpacing(6)
         
         self.nav = QListWidget()
+        self.nav.setAccessibleName("Settings sections")
         self.nav.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.nav.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.nav.setStyleSheet(
@@ -68,6 +69,7 @@ class SettingsDialogV2(PageBuilderMixin, QDialog):
         sw_lbl.setStyleSheet(f"color:{COLORS['muted']};font-weight:600;font-size:{fpx(12)};"
                              "background:transparent;border:none;")
         self.show_all = self._toggle(bool(ex.get("settings_show_all", False)))
+        self.show_all.setAccessibleName(sw_lbl.text())
         self.show_all.toggled.connect(self._do_search)
         if on_show_all is not None:          # kept as it is flipped, not only on Save
             self.show_all.toggled.connect(on_show_all)
@@ -117,6 +119,7 @@ class SettingsDialogV2(PageBuilderMixin, QDialog):
         hl.addWidget(brand)
         hl.addStretch()
         self.search = QLineEdit(); self.search.setPlaceholderText("Search settings…")
+        self.search.setAccessibleName("Search settings")
         self.search.setClearButtonEnabled(True)
         self.search.setFixedWidth(220)        # flat style from the global QSS — same as the main search
         self.search.textChanged.connect(self._do_search)

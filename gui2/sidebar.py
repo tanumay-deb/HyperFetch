@@ -235,6 +235,10 @@ class Sidebar(QFrame):
         self.btn_settings.clicked.connect(self.openSettings)
         lay.addWidget(self.btn_settings)
 
+        # Collapsed, the buttons lose their words: the name comes from the tooltip.
+        for b in self.findChildren(QPushButton):
+            if b.toolTip() and not b.accessibleName():
+                b.setAccessibleName(b.toolTip())
         self.set_collapsed(False)        # initial expanded state hides status icons
         self.set_active("All")
 

@@ -71,6 +71,7 @@ class StatusBar(QFrame):
         self.theme_btn.setStyleSheet("QToolButton { border: none; background: transparent; }")
         self.theme_btn.setIcon(themed_icon("sun" if to == "light" else "moon", "muted"))
         self.theme_btn.setToolTip(f"Switch to the {to} theme")
+        self.theme_btn.setAccessibleName(self.theme_btn.toolTip())
         self.theme_btn.clicked.connect(self.themeClicked)
         h.addWidget(self.theme_btn)
         self.set_totals(0, 0)

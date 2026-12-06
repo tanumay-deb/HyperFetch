@@ -610,6 +610,7 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
 
         self.search = QLineEdit()
         self.search.setPlaceholderText("Search downloads…")
+        self.search.setAccessibleName("Search downloads")
         self.search.setToolTip("Search by name/URL, or filter with tokens:\n"
                                "status:downloading · category:video · size:>100mb\n"
                                "date:today · date:7d · ext:zip")

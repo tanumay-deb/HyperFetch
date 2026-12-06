@@ -8,7 +8,8 @@ the dialog behaviour (nav, search, values).
 from PySide6.QtWidgets import (
     QHBoxLayout, QVBoxLayout, QGridLayout, QLabel, QPushButton, QLineEdit,
     QComboBox, QSlider, QSpinBox, QDoubleSpinBox, QWidget, QFrame, QFileDialog, QTimeEdit,
-    QScrollArea, QApplication, QSizePolicy, QMenu, QCheckBox
+    QScrollArea, QApplication, QSizePolicy, QMenu, QCheckBox, QAbstractButton,
+    QAbstractSpinBox, QAbstractSlider
 )
 from PySide6.QtCore import Qt, QTime, QTimer
 
@@ -26,6 +27,35 @@ except Exception:                       # fallback if unavailable
     from PySide6.QtWidgets import QCheckBox as AnimatedToggle
 from gui2.palette import COLORS, fpx, ACCENTS, set_accent
 from gui.icons import themed_icon
+
+_CONTROLS = (QAbstractButton, QComboBox, QAbstractSpinBox, QAbstractSlider, QLineEdit)
+
+
+def name_controls(widgets, name):
+    """Give every control in `widgets` (and inside them) that has no words of
+    its own the name a screen reader says. The row's label beside a control is
+    only text to Narrator: every switch and box in Settings read as "check box"
+    or "combo box" and nothing else (2026-12-06)."""
+    for w in widgets:
+        for c in [w] + w.findChildren(QWidget):
+            if not isinstance(c, _CONTROLS) or c.accessibleName():
+                continue
+            if isinstance(c, QAbstractButton) and c.text().strip():
+                continue                     # "Browse…" already says itself
+            c.setAccessibleName(name)
+
+
+def name_layout(layout, name):
+    """name_controls for a loose line of controls: each takes the row's name
+    and the words just before it ("Scheduler: From")."""
+    said = ""
+    for i in range(layout.count()):
+        w = layout.itemAt(i).widget()
+        if isinstance(w, QLabel):
+            said = w.text().strip()
+        elif w is not None:
+            name_controls([w], f"{name}: {said}" if said else name)
+
 
 # The options Settings shows before "Show all settings", by row label: the
 # rest is tucked away in place (2026-11-16, specs/2026-11-16-settings-show-
@@ -79,6 +109,7 @@ class PageBuilderMixin:
         # the right edge — with no horizontal scrollbar, the toggle simply
         # vanished. The control keeps its natural size and stays put.
         r.addLayout(col, 1)
+        name_controls([widget], label)
         widget.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Preferred)
         r.addWidget(widget, 0, Qt.AlignRight | Qt.AlignVCenter)
         layout.addWidget(rw)
@@ -91,6 +122,7 @@ class PageBuilderMixin:
         w.setProperty("searchText", f"{label} {desc or ''}".lower())
         w.setProperty("label", label)
         inner.setContentsMargins(0, 0, 0, 0)
+        name_layout(inner, label)
         w.setLayout(inner)
         layout.addWidget(w)
 
@@ -446,6 +478,7 @@ class PageBuilderMixin:
         f3.setProperty("everyday", True)               # the pairing token: shown always
         trow = QHBoxLayout()
         tok = QLineEdit(self._token); tok.setReadOnly(True)
+        tok.setAccessibleName("Browser Pairing Token")
         copy = self._copy_button(lambda: self._token)
         trow.addWidget(tok, 1); trow.addWidget(copy)
         lab = QLabel("Browser Pairing Token"); lab.setStyleSheet("font-weight:700;background:transparent;")
@@ -480,6 +513,7 @@ class PageBuilderMixin:
             exts = utils.DEFAULT_CAPTURE_EXTS
         self.capture_exts = QLineEdit(" ".join(exts))
         self.capture_exts.setPlaceholderText("e.g. zip rar 7z iso exe mp4   —   space separated; empty = capture all")
+        self.capture_exts.setAccessibleName("File types to capture")
         g4.addWidget(cap_lab); g4.addWidget(cap_hint); g4.addWidget(self.capture_exts)
         v.addWidget(f4); v.addStretch()
         return sa
@@ -584,7 +618,7 @@ class PageBuilderMixin:
         lab = QLabel("Address")
         lab.setStyleSheet("font-weight:700;background:transparent;")
         row = QHBoxLayout()
-        box = QLineEdit(url); box.setReadOnly(True)
+        box = QLineEdit(url); box.setReadOnly(True); box.setAccessibleName("Web client address")
         openb = QPushButton("  Open"); openb.setIcon(themed_icon("open", "text"))
         openb.clicked.connect(lambda: __import__("webbrowser").open(url))
         row.addWidget(box, 1)
@@ -602,6 +636,7 @@ class PageBuilderMixin:
         lan_lab.setStyleSheet("font-weight:700;background:transparent;")
         lrow = QHBoxLayout()
         lan_box = QLineEdit(lan_url); lan_box.setReadOnly(True)
+        lan_box.setAccessibleName("Web client address on your network")
         lrow.addWidget(lan_box, 1)
         lrow.addWidget(self._copy_button(lambda: lan_url))
         lr.addWidget(lan_lab); lr.addLayout(lrow)
@@ -656,6 +691,7 @@ class PageBuilderMixin:
         self._accent_btns = {}
         for key, hexv in ACCENTS.items():
             b = QPushButton(); b.setFixedSize(26, 26); b.setCursor(Qt.PointingHandCursor)
+            b.setAccessibleName(f"{key.title()} accent colour")     # a swatch is only a colour
             b.setStyleSheet(self._swatch_style(hexv, key == accent))
             b.clicked.connect(lambda _=False, k=key: self._pick_accent(k))
             self._accent_btns[key] = b; srow.addWidget(b)

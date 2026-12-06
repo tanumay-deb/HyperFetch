@@ -238,6 +238,7 @@ class DownloadCardWidget(QFrame):
         actions = QHBoxLayout(); actions.setSpacing(4)
         self.btn_primary = self._iconbtn("pause", "pause")
         self.btn_more = self._iconbtn("more", "more")
+        self.btn_more.setToolTip("More actions")
         actions.addWidget(self.btn_primary); actions.addWidget(self.btn_more)
         root.addLayout(actions)
 
@@ -304,6 +305,20 @@ class DownloadCardWidget(QFrame):
         b.clicked.connect(
             lambda: self.action.emit(self._primary_action if is_primary else action, self.task_id))
         return b
+
+    def _say(self, t):
+        """What a screen reader says for this card and its buttons: the icons
+        and the bare checkbox had no words at all (2026-12-06). Each carries
+        the file's name, or twenty cards read "check box, Resume" alike."""
+        name = t.filename or "download"
+        said = ((self, name), (self.chk, f"Select {name}"),
+                (self.btn_primary, f"{self.btn_primary.toolTip()} {name}"),
+                (self.btn_more, f"More actions for {name}"))
+        for w, words in said:
+            if w.accessibleName() != words:
+                w.setAccessibleName(words)
+        if self.accessibleDescription() != str(t.status):
+            self.setAccessibleDescription(str(t.status))
 
     # ---- selection / mouse ----
     def mousePressEvent(self, e):
@@ -505,3 +520,4 @@ class DownloadCardWidget(QFrame):
             self.btn_primary.setIcon(themed_icon("open", "text")); self.btn_primary.setToolTip("Open file"); self.btn_primary.show()
         else:
             self.btn_primary.hide()
+        self._say(t)
