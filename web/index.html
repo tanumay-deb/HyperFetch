@@ -156,10 +156,10 @@
         <button class="chip" data-state="failed">Failed</button>
       </nav>
       <div class="sortwrap">
-        <button id="sortBtn" class="chip sort" aria-haspopup="true" aria-expanded="false">
+        <button id="sortBtn" class="chip sort" aria-controls="sortMenu" aria-expanded="false">
           Sort: Added (&#9660;)
         </button>
-        <ul id="sortMenu" class="menu" role="menu" hidden></ul>
+        <ul id="sortMenu" class="menu" hidden></ul>
       </div>
     </div>
 
@@ -168,7 +168,7 @@
     <!-- Bulk actions, the same idea as gui2/action_bar.py: it appears only
          while something is selected, so the common actions are one tap away
          instead of repeated per card. -->
-    <div id="cardMenu" class="menu card-menu" role="menu" hidden></div>
+    <div id="cardMenu" class="menu card-menu" hidden></div>
 
     <div id="bulk" class="bulk" hidden>
       <span id="bulkCount" class="bulk-count num">0 selected</span>

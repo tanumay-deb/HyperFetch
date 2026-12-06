@@ -250,11 +250,18 @@ function buildSortMenu() {
     `Sort: ${sortKey} (${sortAsc ? "▲" : "▼"})`;
 }
 
+/* Plain lists of buttons, not role="menu" (that promises arrow keys and
+   menu items): focus goes into the list as it opens and back to the button
+   that opened it as it closes, so the keyboard is never left behind
+   (2026-12-06). A click elsewhere closes it without moving focus. */
 function toggleSortMenu(open) {
   const m = $("sortMenu");
   const show = open === undefined ? m.hidden : open;
+  const inside = m.contains(document.activeElement);
   m.hidden = !show;
   $("sortBtn").setAttribute("aria-expanded", String(show));
+  if (show) m.querySelector("button")?.focus();
+  else if (inside) $("sortBtn").focus();
 }
 
 $("sortBtn").addEventListener("click", (e) => {
@@ -269,8 +276,8 @@ $("sortMenu").addEventListener("click", (e) => {
   const key = b.dataset.sort;
   if (key === sortKey) sortAsc = !sortAsc;      // same key again flips it
   else { sortKey = key; sortAsc = false; }
+  toggleSortMenu(false);                       // before the rebuild drops the focused item
   buildSortMenu();
-  toggleSortMenu(false);
   render(last);
 });
 
@@ -686,12 +693,17 @@ async function copyText(text) {
   }
 }
 
+let cardMenuFrom = null;
+
 function openCardMenu(id, rect) {
   const d = last.find((x) => x.id === id);
   if (!d) return;
   const m = $("cardMenu");
   m.replaceChildren(...buildCardMenu(d));
   m.hidden = false;
+  /* The menu sits after the whole list: without this a keyboard user had to
+     Tab past every card to reach what the menu offers. */
+  cardMenuFrom = document.activeElement;
 
   // Placed after it is measurable, and flipped when it would fall off screen.
   const w = m.offsetWidth, h = m.offsetHeight;
@@ -700,10 +712,15 @@ function openCardMenu(id, rect) {
   if (y + h > window.innerHeight - 8) y = Math.max(8, rect.top - h - 6);
   m.style.left = Math.max(8, x) + "px";
   m.style.top = y + "px";
+  m.querySelector("button")?.focus();             // placed first, or the page scrolls to it
 }
 
 function closeCardMenu() {
-  $("cardMenu").hidden = true;
+  const m = $("cardMenu");
+  const inside = m.contains(document.activeElement);
+  m.hidden = true;
+  if (inside && cardMenuFrom && cardMenuFrom.isConnected) cardMenuFrom.focus();
+  cardMenuFrom = null;
 }
 
 $("list").addEventListener("contextmenu", (e) => {
