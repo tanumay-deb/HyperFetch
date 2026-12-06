@@ -1,6 +1,7 @@
 """Lightweight notification toasts (mockup #15) stacked bottom-right.
 ToastManager.show(kind, title, msg) — kind in success/error/info. Toasts slide
-in from the right with a fade, and fade out on dismiss/timeout.
+in from the right with a fade, and fade out on dismiss/timeout. An error stays
+until it is closed, and every toast is said to a screen reader.
 """
 import weakref
 
@@ -8,11 +9,23 @@ from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QVBoxLayout, QLabel, QPushButton, QGraphicsOpacityEffect
 )
 from PySide6.QtCore import Qt, QTimer, QPropertyAnimation, QEasingCurve, QPoint
+from PySide6.QtGui import QAccessible, QAccessibleAnnouncementEvent
 
 from gui2.palette import COLORS, fpx, motion
 from gui.icons import themed_icon
 
 _KIND = {"success": "check", "error": "alert", "info": "info"}    # kind -> icon
+KEPT_MAX = 5          # errors stay until closed; past this many the oldest goes
+
+
+def announce(widget, text, urgent=False):
+    """Have a screen reader say `text` (UIA's notification on Windows). A toast
+    was only drawn: Narrator never said it, and an error was gone in seconds
+    (2026-12-06)."""
+    ev = QAccessibleAnnouncementEvent(widget, text)
+    ev.setPoliteness(QAccessible.AnnouncementPoliteness.Assertive if urgent
+                     else QAccessible.AnnouncementPoliteness.Polite)
+    QAccessible.updateAccessibility(ev)
 
 
 class Toast(QFrame):
@@ -37,6 +50,9 @@ class Toast(QFrame):
         m.setStyleSheet(f"color:{COLORS['muted']};font-size: {fpx(11)};background:transparent;")
         col.addWidget(t); col.addWidget(m)
         x = QPushButton(); x.setIcon(themed_icon("close", "muted")); x.setObjectName("iconbtn"); x.setFixedSize(22, 22)
+        x.setAccessibleName("Close message"); x.setToolTip("Close")
+        self.setAccessibleName(title); self.setAccessibleDescription(msg)
+        self.said = (kind, title, msg)
         x.setCursor(Qt.PointingHandCursor); x.clicked.connect(on_close)
         h.addWidget(ic); h.addLayout(col, 1); h.addWidget(x, 0, Qt.AlignTop)
 
@@ -77,17 +93,27 @@ class ToastManager:
         return self._parent()
 
     def show(self, kind, title, msg, secs=5):
+        """`secs` for success and info; an error stays until it is closed - gone
+        in seconds, it could not be read in time (WCAG 2.2.1)."""
         parent = self.parent
         if parent is None:
             return
+        kind = kind if kind in _KIND else "info"
+        if any(x.said == (kind, title, msg) and not x._closing for x in self.items):
+            return                         # the same words are on screen already
         t = Toast(parent, kind, title, msg, lambda: self._close(t))
         self.items.append(t)
         t.show()
         self.reposition(animate_new=t)
-        tm = QTimer(t)
-        tm.setSingleShot(True)
-        tm.timeout.connect(lambda: self._close(t))
-        tm.start(int(secs * 1000))
+        announce(t, f"{title}. {msg}", urgent=kind == "error")
+        if kind != "error":
+            tm = QTimer(t)
+            tm.setSingleShot(True)
+            tm.timeout.connect(lambda: self._close(t))
+            tm.start(int(secs * 1000))
+        open_ = [x for x in self.items if not x._closing]
+        for old in open_[:-KEPT_MAX]:      # kept ones pile up: the oldest go
+            self._close(old)
 
     def _close(self, t):
         if self.parent is None:
