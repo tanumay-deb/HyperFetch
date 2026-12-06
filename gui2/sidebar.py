@@ -42,6 +42,10 @@ class NavRow(QFrame):
         self._collapsed = False
         self.setCursor(Qt.PointingHandCursor)
         self.setToolTip(label)                     # hover shows the label (esp. collapsed)
+        # Mouse-only until 2026-12-06: no focus, no name, so the categories
+        # could not be reached without a mouse (WCAG 2.1.1). Tab, not a click.
+        self.setFocusPolicy(Qt.TabFocus)
+        self.setAccessibleName(label)
         self._h = QHBoxLayout(self)
         self._h.setContentsMargins(12, 8, 12, 8)
         self._h.setSpacing(12)
@@ -64,9 +68,13 @@ class NavRow(QFrame):
         self._count = n or 0
         self.cnt.setText(str(n) if n else "")
         self.setToolTip(f"{self._label}  ·  {self._count}" if self._count else self._label)
+        said = f"{self._label}, {self._count}" if self._count else self._label
+        if self.accessibleName() != said:
+            self.setAccessibleName(said)
 
     def set_active(self, on):
         self._active = on
+        self.setAccessibleDescription("Shown now" if on else "")
         self._restyle()
 
     def set_collapsed(self, on):
@@ -85,26 +93,37 @@ class NavRow(QFrame):
             # collapsed → centered pill (a left-border looks detached on a centered
             # icon); expanded → the left accent bar
             if self._collapsed:
-                self.setStyleSheet(f"NavRow {{ background: {COLORS['surface2']}; border-radius: 10px; }}")
+                self._sheet(f"background: {COLORS['surface2']}; border-radius: 10px;")
             else:
-                self.setStyleSheet(
-                    f"NavRow {{ background: {COLORS['surface2']}; border-radius: 9px;"
-                    f" border-left: 3px solid {COLORS['accent']}; }}")
+                self._sheet(f"background: {COLORS['surface2']}; border-radius: 9px;"
+                            f" border-left: 3px solid {COLORS['accent']};")
             self.lbl.setStyleSheet(f"background: transparent; font-weight: 700; color: {COLORS['text']};")
         else:
-            self.setStyleSheet("NavRow { background: transparent; border-radius: 9px; }")
+            self._sheet("background: transparent; border-radius: 9px;")
             self.lbl.setStyleSheet(f"background: transparent; font-weight: 600; color: {COLORS['muted']};")
+
+    def _sheet(self, rule):
+        # a clear border always, so the keyboard's ring moves nothing
+        self.setStyleSheet(f"NavRow {{ border: 1px solid transparent; {rule} }}"
+                           f"NavRow:focus {{ border-color: {COLORS['text']}; }}")
 
     def enterEvent(self, _e):
         if not self._active:
-            self.setStyleSheet(f"NavRow {{ background: {COLORS['surface2']}; border-radius: 9px; }}")
+            self._sheet(f"background: {COLORS['surface2']}; border-radius: 9px;")
 
     def leaveEvent(self, _e):
         if not self._active:
-            self.setStyleSheet("NavRow { background: transparent; border-radius: 9px; }")
+            self._sheet("background: transparent; border-radius: 9px;")
 
     def mousePressEvent(self, _e):
         self.clicked.emit(self.key)
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter):
+            self.clicked.emit(self.key)
+            e.accept()
+            return
+        super().keyPressEvent(e)
 
 
 class Sidebar(QFrame):
