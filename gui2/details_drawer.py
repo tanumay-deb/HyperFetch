@@ -1413,7 +1413,7 @@ class DetailsDrawer(QFrame):
         t = self.parent().queue.get_task(self._tid)
         if t and hasattr(t, "events"):
             t.events.clear()
-            self._ev_count = -1
+            self._log_stamp = None
             self.update_live(t, 0.0)
             
     def _export_logs(self):
@@ -1946,12 +1946,11 @@ class DetailsDrawer(QFrame):
 
         # Logs: rendered as an event timeline by _render_logs (update_live
         # rebuilds it whenever the event count changes)
-        self._ev_count = -1
+        self._log_stamp = None
 
     # ---- Logs timeline ----
-    def _render_logs(self, t):
+    def _render_logs(self, t, events):
         self.logs_table.setRowCount(0)
-        events = getattr(t, "events", [])
         
         self.logs_table.setRowCount(len(events) + 1)
         
@@ -2078,10 +2077,11 @@ class DetailsDrawer(QFrame):
         # (trackers are rendered by _render_trackers from _populate_static)
 
         # Logs timeline: rebuild only when a new event landed
-        n = len(getattr(t, "events", []))
-        if n != getattr(self, "_ev_count", -1):
-            self._ev_count = n
-            self._render_logs(t)
+        events = list(t.events)
+        stamp = (len(events), events[-1] if events else None)
+        if stamp != getattr(self, "_log_stamp", None):
+            self._log_stamp = stamp
+            self._render_logs(t, events)
 
         # Connections
         if is_tor:

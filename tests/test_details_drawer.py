@@ -9,6 +9,21 @@ import utils
 from gui2.details_drawer import DetailsDrawer
 
 
+def test_log_rollover_refreshes_display_and_copy():
+    from PySide6.QtCore import Qt
+    QApplication.instance() or QApplication([])
+    host = QWidget()
+    drawer = DetailsDrawer(host)
+    t = T.DownloadTask("https://example.test/file.bin", "file.bin")
+    for i in range(t.EVENTS_MAX):
+        t.log_event(f"entry-{i}")
+    drawer.open_for(t)
+    t.log_event("newest entry")
+    drawer.update_live(t, 0)
+    assert any("newest entry" in line for line in drawer._log_lines)
+    assert drawer.logs_table.findItems("newest entry", Qt.MatchExactly)
+
+
 def test_opening_drawer_populates_structured_headers_without_crashing():
     app = QApplication.instance() or QApplication([])
     host = QWidget()
