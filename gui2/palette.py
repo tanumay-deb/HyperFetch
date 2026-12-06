@@ -275,6 +275,30 @@ def windows_text_scale():
         return 1.0
 
 
+def animations_on():
+    """Windows Settings -> Accessibility -> Visual effects -> Animation effects
+    (SPI_GETCLIENTAREAANIMATION). Off is asked for by people whom motion
+    makes ill or distracts; the window slid, faded and threw confetti anyway
+    (2026-12-06)."""
+    import sys
+    if sys.platform != "win32":
+        return True
+    try:
+        import ctypes
+        on = ctypes.c_int(1)
+        if ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(on), 0):
+            return bool(on.value)
+    except Exception:
+        pass
+    return True
+
+
+def motion(ms):
+    """An animation's length: `ms`, or 0 - straight to where it ends - when
+    Windows' Animation effects is off. Read as each animation is made."""
+    return ms if animations_on() else 0
+
+
 def set_font_scale(name):
     """Apply a Font Size setting name ('Small'/'Medium'/'Large'), times the
     Windows text size."""

@@ -593,7 +593,7 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         self._anim_max = QPropertyAnimation(self.sidebar, b"maximumWidth")
         self.sidebar_anim = QParallelAnimationGroup(self)
         for a in (self._anim_min, self._anim_max):
-            a.setDuration(260)
+            a.setDuration(palette.motion(260))      # 0: Windows' Animation effects is off
             a.setEasingCurve(QEasingCurve.InOutCubic)
             self.sidebar_anim.addAnimation(a)
         self._sidebar_target = wide_width()

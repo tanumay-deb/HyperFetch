@@ -17,7 +17,7 @@ import torrent as _torrent
 import utils
 from gui.theme import human_size, human_speed, fmt_eta
 from gui.icons import themed_icon
-from gui2.palette import COLORS
+from gui2.palette import COLORS, animations_on
 
 
 class ConfettiWidget(QWidget):
@@ -221,7 +221,8 @@ class CompleteDialog(QDialog):
         super().showEvent(event)
         self.btn_close.setFocus()          # Space, as Enter, closes it (see the buttons)
         self.confetti.resize(self.size())
-        self.confetti.burst()
+        if animations_on():                # not when Windows' Animation effects is off
+            self.confetti.burst()
 
     def _target(self):
         p = self.t.save_path

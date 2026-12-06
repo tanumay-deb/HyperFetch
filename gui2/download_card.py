@@ -22,7 +22,7 @@ import utils
 import torrent as _torrent
 from gui.theme import human_size, human_speed, fmt_eta, humanize_age
 from gui.icons import themed_icon
-from gui2.palette import COLORS, fpx
+from gui2.palette import COLORS, animations_on, fpx
 from gui2.graphing import moving_avg, smooth_path
 
 
@@ -396,6 +396,8 @@ class DownloadCardWidget(QFrame):
 
     def fade_in(self):
         """Soft entrance when the card is first added to the list."""
+        if not animations_on():            # Windows' Animation effects is off
+            return
         from PySide6.QtWidgets import QGraphicsOpacityEffect
         from PySide6.QtCore import QPropertyAnimation, QEasingCurve
         eff = QGraphicsOpacityEffect(self); self.setGraphicsEffect(eff)

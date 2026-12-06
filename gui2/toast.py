@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, QTimer, QPropertyAnimation, QEasingCurve, QPoint
 
-from gui2.palette import COLORS, fpx
+from gui2.palette import COLORS, fpx, motion
 from gui.icons import themed_icon
 
 _KIND = {"success": "check", "error": "alert", "info": "info"}    # kind -> icon
@@ -43,9 +43,9 @@ class Toast(QFrame):
         self._closing = False
         self._eff = QGraphicsOpacityEffect(self); self.setGraphicsEffect(self._eff); self._eff.setOpacity(0.0)
         self._pos_anim = QPropertyAnimation(self, b"pos", self)
-        self._pos_anim.setDuration(240); self._pos_anim.setEasingCurve(QEasingCurve.OutCubic)
+        self._pos_anim.setDuration(motion(240)); self._pos_anim.setEasingCurve(QEasingCurve.OutCubic)
         self._op_anim = QPropertyAnimation(self._eff, b"opacity", self)
-        self._op_anim.setDuration(240); self._op_anim.setEasingCurve(QEasingCurve.OutCubic)
+        self._op_anim.setDuration(motion(240)); self._op_anim.setEasingCurve(QEasingCurve.OutCubic)
 
     def slide_in(self, final):
         self.move(final.x() + 40, final.y())             # start a touch to the right

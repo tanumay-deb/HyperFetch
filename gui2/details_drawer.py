@@ -33,7 +33,7 @@ import torrent as _torrent
 GUI_RPC_TIMEOUT = 1.5
 from gui.theme import human_size, human_speed, fmt_eta, humanize_age
 from gui.icons import themed_icon
-from gui2.palette import COLORS, fpx
+from gui2.palette import COLORS, fpx, motion
 
 WIDTH = 440
 
@@ -303,7 +303,7 @@ class DetailsDrawer(QFrame):
         lay.addLayout(foot)
 
         self.anim = QPropertyAnimation(self, b"pos")
-        self.anim.setDuration(200)
+        self.anim.setDuration(motion(200))          # 0: Windows' Animation effects is off
         self.anim.setEasingCurve(QEasingCurve.OutCubic)
 
     # ---- tab builders ----
@@ -344,7 +344,7 @@ class DetailsDrawer(QFrame):
         self.op_effect = QGraphicsOpacityEffect(w)
         w.setGraphicsEffect(self.op_effect)
         self.op_anim = QPropertyAnimation(self.op_effect, b"opacity")
-        self.op_anim.setDuration(400)
+        self.op_anim.setDuration(motion(400))
         self.op_anim.setEasingCurve(QEasingCurve.OutCubic)
 
         # ---- stat row: big % + Speed / ETA / Downloaded columns ----

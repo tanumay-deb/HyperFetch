@@ -15,7 +15,8 @@ class AnimatedToggle(QCheckBox):
 
         self.anim = QPropertyAnimation(self, b"thumb_pos", self)
         self.anim.setEasingCurve(QEasingCurve.InOutCirc)
-        self.anim.setDuration(200)
+        from gui2.palette import motion
+        self.anim.setDuration(motion(200))      # 0: Windows' Animation effects is off
 
         self.stateChanged.connect(self._on_state_change)
 
