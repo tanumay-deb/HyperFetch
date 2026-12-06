@@ -160,7 +160,9 @@ def fpx(px):
 
 def qss():
     """The application stylesheet, built from the active palette."""
+    from utils import resource_path
     c = COLORS
+    _COMBO_ARROW = resource_path("assets", "icons", "combo-arrow.svg").replace("\\", "/")
     return f"""
 * {{
     font-family: 'Segoe UI Variable Display', 'Segoe UI', 'Inter';
@@ -256,7 +258,10 @@ QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QTimeEdit:focus, QDateTimeEdit
 QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QTimeEdit:disabled, QDateTimeEdit:disabled {{
     background: {c['surface']}; color: {c['faint']}; border-color: {c['surface2']};
 }}
-QComboBox::drop-down {{ border: none; width: 22px; }}
+QComboBox::drop-down {{ border: none; width: 26px; }}
+/* Styling the box drops the native arrow, and people did not see it was a
+   list (2026-12-06). One grey (3.5:1 on both themes' inputs): QSS takes a file. */
+QComboBox::down-arrow {{ image: url({_COMBO_ARROW}); width: 14px; height: 14px; margin-right: 8px; }}
 QComboBox QAbstractItemView {{
     background: {c['surface2']}; border: 1px solid {c['border']};
     selection-background-color: {c['accent']}; outline: none;

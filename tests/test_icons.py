@@ -47,3 +47,16 @@ def test_the_icons_are_parseable_svg():
         if not root.tag.endswith("svg"):
             bad.append(f"{p.name}: root element is {root.tag}")
     assert not bad, bad
+
+
+def test_every_drop_down_shows_an_arrow():
+    """Styling QComboBox drops the native arrow: Settings' lists read as plain
+    text boxes (2026-12-06). The stylesheet draws one from a file - it must be there."""
+    import os
+    from gui2 import palette
+    for theme in ("dark", "light"):
+        palette.set_theme(theme)
+        m = re.search(r"QComboBox::down-arrow\s*\{[^}]*image:\s*url\(([^)]+)\)", palette.qss())
+        assert m, "no arrow on QComboBox in the %s stylesheet" % theme
+        assert os.path.isfile(m.group(1)), m.group(1)
+    palette.set_theme("dark")
