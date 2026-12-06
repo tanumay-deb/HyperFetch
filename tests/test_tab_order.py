@@ -22,8 +22,9 @@ SCRIPT = textwrap.dedent('''
     import gui2.app as appmod
     appmod.run_server = lambda *a, **k: None          # no local server
     win = appmod.DownloadAppV2()
-    win.show(); app.processEvents(); win.refresh(); app.processEvents()
-    win.activateWindow(); win.setFocus(); seen = []
+    win.show(); win.activateWindow(); app.processEvents(); win.refresh(); app.processEvents()
+    print("FIRST " + type(app.focusWidget()).__name__, flush=True)
+    win.setFocus(); seen = []
     for _ in range(80):
         win.focusNextChild(); app.processEvents()
         f = app.focusWidget()
@@ -67,3 +68,6 @@ def test_the_status_bar_comes_after_the_cards(tmp_path):
     assert order.count("card") == 2 and "theme" in order, r.stdout[-500:] + r.stderr[-2000:]
     last_card = max(i for i, n in enumerate(order) if n == "card")
     assert order.index("theme") > last_card, order
+    # the window opens in the list, not on the sidebar's first button (whose
+    # focus ring then read as "picked")
+    assert "FIRST DownloadList" in r.stdout, r.stdout[-500:]

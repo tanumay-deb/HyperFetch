@@ -718,6 +718,9 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         for b in self.findChildren(QAbstractButton):
             if b.focusPolicy() == Qt.StrongFocus:
                 b.setFocusPolicy(Qt.TabFocus)
+        # Start in the list (its keys: arrows, Space, Delete), not on the first
+        # button - which, with the ring, the window opened showing as picked.
+        self.list.setFocus()
         # what _reskin takes down and builds again (the layout goes on its own)
         self._ui_parts = [c for c in self.children()
                           if c not in made and not isinstance(c, QLayout)]
