@@ -44,7 +44,7 @@ from gui2.dialogs.pair import show_next as show_pair_question
 from gui2.notify import AddedNotifier, YieldNotifier
 from gui2.toast import ToastManager
 from gui2 import gc_guard, palette
-from gui2.sidebar import Sidebar
+from gui2.sidebar import Sidebar, wide_width
 from gui2.download_list import DownloadList
 from gui2.details_drawer import DetailsDrawer
 from gui2.status_bar import SessionCount, StatusBar
@@ -596,7 +596,7 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
             a.setDuration(260)
             a.setEasingCurve(QEasingCurve.InOutCubic)
             self.sidebar_anim.addAnimation(a)
-        self._sidebar_target = 260
+        self._sidebar_target = wide_width()
         self.sidebar_anim.finished.connect(self._on_sidebar_anim_done)
 
         main = QWidget()
@@ -618,7 +618,12 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
                                "date:today · date:7d · ext:zip")
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self._on_search)
-        top.addWidget(self.search, 1)
+        if palette.FONT_SCALE >= 1.5:
+            # large words (Font Size x Windows text size): the filters fill the
+            # row, and the search box was squeezed to "Se..." - it goes above
+            mlay.addWidget(self.search)
+        else:
+            top.addWidget(self.search, 1)
 
         # filter pills
         self.pills = {}
@@ -1866,7 +1871,7 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
     # ------------------------------------------------------------- sidebar collapse
     def _toggle_sidebar(self):
         self._sidebar_collapsed = not self._sidebar_collapsed
-        target = 72 if self._sidebar_collapsed else 260
+        target = 72 if self._sidebar_collapsed else wide_width()
         self._sidebar_target = target
         # Collapsing: hide labels BEFORE shrinking so text never clips mid-slide.
         # Expanding: keep the rail look until the slide finishes (see _on_sidebar_anim_done),

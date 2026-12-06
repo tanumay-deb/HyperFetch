@@ -2,10 +2,11 @@
 the live stats card, and Settings. Pure widgets; collapsible to an icon rail.
 """
 from PySide6.QtWidgets import (
-    QFrame, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QWidget
+    QFrame, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QWidget, QScrollArea
 )
 from PySide6.QtCore import Qt, Signal
 
+from gui2 import palette
 from gui2.palette import COLORS, fpx
 from gui2.speed_gauge import SpeedGraph
 from gui.theme import human_speed
@@ -28,6 +29,12 @@ _STATUS = [
     ("check", "Completed", "Completed", COLORS["success"]),
     ("x-circle", "Failed", "Failed", COLORS["error"]),
 ]
+
+
+def wide_width():
+    """The open sidebar's width: 260, wider as the words grow (Font Size x
+    Windows text size) - at 175 % "HyperFetch" and "New Download" were cut."""
+    return round(260 * max(1.0, palette.FONT_SCALE))
 
 
 class NavRow(QFrame):
@@ -138,7 +145,7 @@ class Sidebar(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("sidebar")
-        self.setFixedWidth(260)
+        self.setFixedWidth(wide_width())
         self._rows = {}
         self._collapsed = False
 
@@ -176,12 +183,24 @@ class Sidebar(QFrame):
         lay.addSpacing(4)
 
         # ---- nav: All (acts as the list header) + categories, no section labels ----
-        self._add_row(lay, NavRow("all", "All", "All"))
+        # In a scroll area: with large words (Windows text size) the sidebar
+        # ran out of height and the speed card was drawn over Settings.
+        rows = QWidget()
+        rl = QVBoxLayout(rows)
+        rl.setContentsMargins(0, 0, 0, 0)
+        rl.setSpacing(lay.spacing())
+        self._add_row(rl, NavRow("all", "All", "All"))
         for ic, lbl, key, col in _CATEGORIES:
-            self._add_row(lay, NavRow(ic, lbl, key, col))
-
-        # status lives in the main-window filter pills — not in the sidebar.
-        lay.addStretch()
+            self._add_row(rl, NavRow(ic, lbl, key, col))
+        rl.addStretch()        # status lives in the main-window filter pills — not in the sidebar
+        nav = QScrollArea()
+        nav.setWidget(rows)
+        nav.setWidgetResizable(True)
+        nav.setFrameShape(QFrame.NoFrame)
+        nav.setFocusPolicy(Qt.NoFocus)          # its rows are the Tab stops
+        nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        nav.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+        lay.addWidget(nav, 1)
 
         # ---- history ----
         self.btn_history = QPushButton("   History")
@@ -242,6 +261,8 @@ class Sidebar(QFrame):
         gt.addLayout(scol); gt.addStretch(); gt.addLayout(ccol)
         sv.addWidget(self.g_text)
         lay.addWidget(self.stats)
+        # never squeezed below its words: crowded, its labels drew over each other
+        self.stats.setMinimumHeight(self.stats.sizeHint().height())
 
         # ---- settings ----
         self.btn_settings = QPushButton("  Settings")

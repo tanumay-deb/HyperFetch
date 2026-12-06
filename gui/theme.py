@@ -1,8 +1,7 @@
 """Shared theme helpers: palette, the size/speed/age formatters, the SVG icon
-colours, and ``apply_theme`` (used by the GUI and AnimatedToggle).
+colours, and ``apply_theme``.
 """
 import os
-import sys
 import time
 import threading
 import subprocess
@@ -61,18 +60,8 @@ def palette_for(name):
     return LIGHT if name == "light" else DARK
 
 
-# color names propagated to consumer modules on a theme switch (see below)
-_COLOR_NAMES = ("ACCENT", "ACCENT_2", "BG", "SURFACE", "SURFACE_2",
-                "BORDER", "HOVER", "PRESSED", "ALT", "SEL", "TEXT", "MUTED")
-# modules that do `from gui.theme import *` and read the colours at paint/style
-# time. Re-pushing the values on a theme switch keeps the single-namespace
-# `import *` ergonomics without the staleness.
-_THEME_CONSUMERS = ("gui.dialogs",)
-
-
 def apply_theme(name):
-    """Switch the active palette by reassigning the module-level colour globals
-    AND propagating them to the consumer modules that imported them by value."""
+    """Switch the active palette by reassigning the module-level colour globals."""
     global THEME, ACCENT, ACCENT_2, BG, SURFACE, SURFACE_2
     global BORDER, HOVER, PRESSED, ALT, SEL, TEXT, MUTED
     if name == "system":
@@ -85,15 +74,6 @@ def apply_theme(name):
     BORDER, HOVER, PRESSED = p["border"], p["hover"], p["pressed"]
     ALT, SEL = p["alt"], p["sel"]
     TEXT, MUTED = p["text"], p["muted"]
-
-    g = globals()
-    for modname in _THEME_CONSUMERS:
-        mod = sys.modules.get(modname)
-        if mod is None:
-            continue
-        for n in _COLOR_NAMES:
-            if hasattr(mod, n):
-                setattr(mod, n, g[n])
 
 def build_qss():
     """Build the app stylesheet from the active palette."""

@@ -64,10 +64,12 @@ _CAT_ICON = {
     "Images": ("image", "#4DD0E1"), "Other": ("folder", "#B5B5B5"),
 }
 # progress-bar chunk colour by state (fast visual scanning)
+# palette keys, read as a card paints: colours copied in at import missed a
+# theme switch and a Windows contrast theme
 _BAR_COLOR = {
-    T.DOWNLOADING: COLORS["accent"], T.PAUSED: COLORS["warning"],
-    T.ERROR: COLORS["error"], T.QUEUED: COLORS["muted"],
-    T.SCHEDULED: COLORS["info"], T.COMPLETED: COLORS["success"],
+    T.DOWNLOADING: "accent", T.PAUSED: "warning",
+    T.ERROR: "error", T.QUEUED: "muted",
+    T.SCHEDULED: "info", T.COMPLETED: "success",
 }
 
 
@@ -434,7 +436,7 @@ class DownloadCardWidget(QFrame):
         self.bar.setValue(pct)
         self.bar.setVisible(moving or not done)
         self.pct.setText(f"{pct}%" if moving or not done else "")
-        col = _BAR_COLOR.get(t.status, COLORS["accent"])
+        col = COLORS[_BAR_COLOR.get(t.status, "accent")]
         self.bar.setStyleSheet(
             f"QProgressBar{{background:{COLORS['surface2']};border:none;border-radius:4px;max-height:6px;}}"
             f"QProgressBar::chunk{{background:{col};border-radius:4px;}}")

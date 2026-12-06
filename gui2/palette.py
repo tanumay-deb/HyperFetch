@@ -60,6 +60,7 @@ LIGHT = {
 }
 COLORS = dict(DARK)
 _THEME = "dark"
+_HC = False          # a Windows contrast theme is on: its colours, not ours
 
 # ---- design tokens (use instead of scattered magic numbers) ----
 RADIUS_SM, RADIUS_MD, RADIUS_LG = 6, 9, 12          # corner rounding scale
@@ -79,21 +80,75 @@ def _system_is_light():
         return False
 
 
+def high_contrast():
+    """The colours of the Windows contrast theme in use, or None when none is.
+    Read as the theme is set (start, Settings, a theme switch); a contrast
+    theme turned on while the app runs takes hold at its next theme change."""
+    import sys
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class HIGHCONTRASTW(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.UINT), ("dwFlags", wintypes.DWORD),
+                        ("lpszDefaultScheme", wintypes.LPWSTR)]
+        hc = HIGHCONTRASTW()
+        hc.cbSize = ctypes.sizeof(hc)
+        u = ctypes.windll.user32
+        if not u.SystemParametersInfoW(0x0042, hc.cbSize, ctypes.byref(hc), 0):   # SPI_GETHIGHCONTRAST
+            return None
+        if not hc.dwFlags & 1:                                                    # HCF_HIGHCONTRASTON
+            return None
+
+        def col(i):
+            v = u.GetSysColor(i)                                                  # 0x00BBGGRR
+            return "#%02x%02x%02x" % (v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF)
+        return {"window": col(5), "text": col(8), "highlight": col(13),
+                "highlight_text": col(14), "gray": col(17), "link": col(26)}
+    except Exception:
+        return None
+
+
+def _use_high_contrast(hc):
+    """Windows' contrast themes are for people who need THEIR colours: the app's
+    own palette, accent and shades went over them (2026-12-06)."""
+    c = COLORS
+    for k in ("bg", "surface", "surface2", "card", "card_hover"):
+        c[k] = hc["window"]
+    for k in ("text", "muted", "border", "border2", "success", "warning", "error", "info"):
+        c[k] = hc["text"]
+    c["faint"] = hc["gray"]
+    c["accent"] = c["accent2"] = c["accent_fill"] = c["accent_fill2"] = hc["highlight"]
+    c["error_fill"] = c["error_fill2"] = hc["highlight"]
+    c["on_accent"] = c["on_error"] = hc["highlight_text"]
+    c["accent_text"] = hc["link"]
+
+
 def set_theme(name):
     """Swap the active palette to 'dark' / 'light' (or resolve 'system'). Keeps
     the current accent. Widgets bake colours into inline styles as they are
     built, so a live switch builds the window again (DownloadAppV2._reskin)."""
-    global _THEME
+    global _THEME, _HC
+    was_hc = _HC
     if name == "system":
         name = "light" if _system_is_light() else "dark"
+    hc = high_contrast()
+    _HC = hc is not None
+    if hc:                              # light or dark by the contrast theme's own window
+        name = "light" if _lum(hc["window"]) > 0.5 else "dark"
     _THEME = "light" if name == "light" else "dark"
     base = LIGHT if _THEME == "light" else DARK
-    acc, acc2 = COLORS.get("accent"), COLORS.get("accent2")
+    # the accent carries over - not the contrast theme's highlight once it is off
+    acc, acc2 = (None, None) if was_hc else (COLORS.get("accent"), COLORS.get("accent2"))
     COLORS.clear()
     COLORS.update(base)
     if acc:
         COLORS["accent"], COLORS["accent2"] = acc, acc2
     _derive()
+    if hc:
+        _use_high_contrast(hc)
     return _THEME
 
 
@@ -103,6 +158,8 @@ def active_theme():
 
 def set_accent(key_or_hex):
     """Set the accent colour by ACCENTS key (e.g. 'green') or a raw hex."""
+    if _HC:
+        return COLORS["accent"]         # the contrast theme's highlight stays
     hexv = ACCENTS.get(key_or_hex, key_or_hex)
     if not (isinstance(hexv, str) and hexv.startswith("#")):
         hexv = ACCENTS["purple"]
@@ -111,17 +168,9 @@ def set_accent(key_or_hex):
     COLORS["accent2"] = _lighten(hexv, 0.15)
     _derive()
     try:
-        import sys
         from gui import theme as _gtheme
         _gtheme.ACCENT = hexv
         _gtheme.ACCENT_2 = COLORS["accent2"]
-        for modname in getattr(_gtheme, "_THEME_CONSUMERS", ()):
-            mod = sys.modules.get(modname)
-            if mod is not None:
-                if hasattr(mod, "ACCENT"):
-                    mod.ACCENT = hexv
-                if hasattr(mod, "ACCENT_2"):
-                    mod.ACCENT_2 = COLORS["accent2"]
     except Exception:
         pass
     return hexv
@@ -213,10 +262,24 @@ FONT_SCALE = 1.0
 FONT_SIZES = {"Small": 0.85, "Medium": 1.0, "Large": 1.2}
 
 
+def windows_text_scale():
+    """Windows Settings -> Accessibility -> Text size, 100-225 %. Qt does not
+    follow it, and every size here is pinned in px: the app's words stayed
+    small however large the user asked Windows to make them (2026-12-06)."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Accessibility") as k:
+            v, _ = winreg.QueryValueEx(k, "TextScaleFactor")
+        return max(1.0, min(2.25, int(v) / 100))
+    except Exception:
+        return 1.0
+
+
 def set_font_scale(name):
-    """Apply a Font Size setting name ('Small'/'Medium'/'Large')."""
+    """Apply a Font Size setting name ('Small'/'Medium'/'Large'), times the
+    Windows text size."""
     global FONT_SCALE
-    FONT_SCALE = FONT_SIZES.get(name, 1.0)
+    FONT_SCALE = FONT_SIZES.get(name, 1.0) * windows_text_scale()
     return FONT_SCALE
 
 

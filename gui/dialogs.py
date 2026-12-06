@@ -1,13 +1,8 @@
-"""The animated on/off switch Settings uses (AnimatedToggle).
-
-Colours come in via ``from gui.theme import *`` so ``apply_theme`` can rebind
-them on a runtime theme switch (see ``gui.theme._THEME_CONSUMERS``).
-"""
+"""The animated on/off switch Settings uses (AnimatedToggle). It paints with
+gui2.palette's colours, read as it paints."""
 from PySide6.QtWidgets import QCheckBox
 from PySide6.QtCore import Qt, QPropertyAnimation, QEasingCurve, Property, QRect
 from PySide6.QtGui import QColor, QPainter, QPen
-
-from gui.theme import *           # noqa: F401,F403 — colours rebind via apply_theme
 
 
 class AnimatedToggle(QCheckBox):
@@ -45,23 +40,26 @@ class AnimatedToggle(QCheckBox):
         return self.contentsRect().contains(pos)
 
     def paintEvent(self, e):
+        # the window's palette, read as it paints: it follows the accent, the
+        # text that reads on it, and a Windows contrast theme (2026-12-06)
+        from gui2.palette import COLORS as C
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
 
         track_rect = QRect(0, 0, self.width(), self.height())
         if self.isChecked():
-            p.setBrush(QColor(ACCENT))
+            p.setBrush(QColor(C["accent_fill"]))
             p.setPen(Qt.NoPen)
         else:
-            p.setBrush(QColor(SURFACE))
-            p.setPen(QColor(BORDER))
+            p.setBrush(QColor(C["surface"]))
+            p.setPen(QColor(C["border2"]))
         p.drawRoundedRect(track_rect, 11, 11)
 
-        p.setBrush(QColor("white"))
+        p.setBrush(QColor(C["on_accent"] if self.isChecked() else C["muted"]))
         p.setPen(Qt.NoPen)
         p.drawEllipse(self._thumb_pos, 2, 18, 18)
         if self.hasFocus():                       # keyboard focus, seen (WCAG 2.4.7)
-            p.setPen(QPen(QColor(TEXT), 2))
+            p.setPen(QPen(QColor(C["text"]), 2))
             p.setBrush(Qt.NoBrush)
             p.drawRoundedRect(QRect(1, 1, self.width() - 2, self.height() - 2), 10, 10)
         p.end()

@@ -10,6 +10,7 @@ import feedback
 import task as T
 from gui.icons import themed_icon
 from gui.theme import APP_VERSION, human_size
+from gui2 import palette
 from gui2.palette import COLORS, active_theme, fpx
 
 class SessionCount:
@@ -43,7 +44,8 @@ class StatusBar(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("statusBar")
-        self.setFixedHeight(24)
+        # grows with the words (Font Size x Windows text size), or they are cut
+        self.setFixedHeight(max(24, round(24 * palette.FONT_SCALE)))
         self.setStyleSheet(
             f"#statusBar {{ background: {COLORS['surface']}; border-top: 1px solid {COLORS['border']}; }}"
             f"QLabel {{ color: {COLORS['muted']}; font-size: {fpx(11)}; background: transparent; }}")
