@@ -25,6 +25,33 @@ def test_percent_prefers_segments_for_hls():
     assert t.percent == 50          # still segment-based for HLS
 
 
+def test_autosave_waits_for_whole_hls_checkpoint():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event, Lock
+
+    entered = Event()
+    mutex = Lock()
+
+    class CheckpointLock:
+        def __enter__(self):
+            entered.set()
+            mutex.acquire()
+
+        def __exit__(self, *exc):
+            mutex.release()
+
+    t = T.DownloadTask("u", "p", downloaded=4, seg_done=1, seg_total=3)
+    t.lock = CheckpointLock()
+    with ThreadPoolExecutor(max_workers=1) as workers:
+        with mutex:
+            t.downloaded = 8
+            snapshot = workers.submit(t.to_dict)
+            assert entered.wait(2)
+            t.seg_done = 2
+        row = snapshot.result(timeout=2)
+    assert (row["downloaded"], row["seg_done"]) == (8, 2)
+
+
 def test_to_from_dict_roundtrip():
     t = T.DownloadTask("https://x/f.zip", "C:/t/f.zip", filename="f.zip",
                        speed_limit=512000)

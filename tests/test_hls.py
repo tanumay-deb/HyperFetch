@@ -385,6 +385,17 @@ def test_a_part_from_elsewhere_in_the_file_is_refused(hls_server, tmp_path):
     assert t.status == T.ERROR and "another part" in t.error, t.error
 
 
+@pytest.mark.parametrize("header", ["", "garbage", "bytes 4-5/12", "bytes 4-7/7"])
+def test_range_requires_matching_header_and_body(monkeypatch, header):
+    from types import SimpleNamespace
+    t = T.DownloadTask("https://example.test/list.m3u8", "movie.ts")
+    engine = hls.HlsDownloader(t)
+    response = SimpleNamespace(status_code=206, headers={"Content-Range": header}, content=b"ABCD")
+    monkeypatch.setattr(hls, "_get", lambda *args, **kwargs: response)
+    with pytest.raises(RuntimeError, match="another part|Content-Range"):
+        engine._fetch_segment(t.url, 0, None, (4, 4))
+
+
 def test_a_server_that_ignores_the_ranges_is_refused(hls_server, tmp_path):
     """It would send the whole file for every part: an error, not that file."""
     t = T.DownloadTask(f"{hls_server.base}/plainranges.m3u8", str(tmp_path / "p.m3u8"))

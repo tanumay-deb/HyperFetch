@@ -427,13 +427,15 @@ class DownloadTask:
 
     # ---- persistence -------------------------------------------------
     def to_dict(self):
+        with self.lock:
+            downloaded, seg_done, seg_total = self.downloaded, self.seg_done, self.seg_total
         return {
             "id": self.id,
             "url": self.url,
             "save_path": self.save_path,
             "filename": self.filename,
             "total_size": self.total_size,
-            "downloaded": self.downloaded,
+            "downloaded": downloaded,
             "supports_range": self.supports_range,
             "segments": [s.__dict__ for s in self.segments],
             "status": self.status,
@@ -441,8 +443,8 @@ class DownloadTask:
             "speed_limit": self.speed_limit,
             "priority": self.priority,
             "added": self.added,
-            "seg_total": self.seg_total,
-            "seg_done": self.seg_done,
+            "seg_total": seg_total,
+            "seg_done": seg_done,
             "queue_name": self.queue_name,
             "yt_format": self.yt_format,
             "use_ytdlp": bool(self.use_ytdlp),

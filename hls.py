@@ -763,7 +763,7 @@ class HlsDownloader:
             self.t._limiter.wait(len(raw_seg), stop)
             return self._decrypt(raw_seg, key, seq)
         start, length = part
-        data, empty = b"", 0
+        data = bytearray()
         # a short answer is asked again, but not a byte at a time: one
         # answer for each 8 KB of the part, and 64 more (item 11, 2026-11-12)
         answers = 64 + length // 8192
@@ -780,21 +780,19 @@ class HlsDownloader:
                 # the whole file, again for every segment: refused, not saved
                 raise RuntimeError("the server sent the whole file, not the part of "
                                    "it the playlist names (HTTP %d)" % r.status_code)
-            m = re.match(r"\s*bytes\s+(\d+)-", r.headers.get("Content-Range", ""))
-            if m and int(m.group(1)) != at:
+            m = re.fullmatch(r"bytes\s+(\d+)-(\d+)/(\d+|\*)",
+                             r.headers.get("Content-Range", "").strip(), re.I)
+            if (not m or int(m[1]) != at or not at <= int(m[2]) < start + length
+                    or (m[3] != "*" and int(m[2]) >= int(m[3]))):
                 raise RuntimeError("the server sent another part of the file than "
                                    "the playlist names")
-            got = r.content[:length - len(data)]
-            if not got:
-                empty += 1
-                if empty >= SEG_RETRIES:
-                    raise RuntimeError("the server sent %d of the %d bytes of a "
-                                       "segment" % (len(data), length))
-            else:
-                utils.global_limiter.wait(len(got), stop)
-                self.t._limiter.wait(len(got), stop)
-            data += got
-        return self._decrypt(data, key, seq)
+            got = r.content
+            if len(got) != int(m[2]) - at + 1:
+                raise RuntimeError("the segment size disagrees with its Content-Range")
+            utils.global_limiter.wait(len(got), stop)
+            self.t._limiter.wait(len(got), stop)
+            data.extend(got)
+        return self._decrypt(bytes(data), key, seq)
 
     def _from_other_quality(self, index, total, seq):
         """(label, bytes) of segment `index` from another quality of the
@@ -988,8 +986,8 @@ class HlsDownloader:
         # playlist republishes the same segment COUNT but different content
         # (shifted MEDIA-SEQUENCE), so appending would silently corrupt the
         # output. (2) seg_total matches. (3) the file is at least as big as the
-        # saved byte count — equality would race with the unlocked two-store
-        # write order (seg_done then downloaded); >= is safe because we truncate
+        # saved byte count. Files may contain data written after autosave;
+        # >= is safe because we truncate
         # the temp file back to `self.t.downloaded` before reopening in append,
         # so any extra bytes from a partial trailing segment get re-fetched.
         can_resume = (endlist and self.t.seg_total == total
@@ -1008,9 +1006,10 @@ class HlsDownloader:
             done = 0
             downloaded = 0
             open_mode = "wb"
-        self.t.seg_total = total
-        self.t.seg_done = done
-        self.t.downloaded = downloaded
+        with self.t.lock:
+            self.t.seg_total = total
+            self.t.seg_done = done
+            self.t.downloaded = downloaded
 
         # Pre-fetch distinct decryption keys once (avoids a race when several
         # segment threads would otherwise fetch the same key concurrently).
@@ -1110,12 +1109,10 @@ class HlsDownloader:
                         f.flush()
                         downloaded += len(data)
                         done += 1
-                        # Write downloaded BEFORE seg_done so an autosave that races
-                        # into the gap snapshots {seg_done=N, downloaded≥segN_end}.
-                        # The reverse order produced {seg_done=N+1, downloaded=old}
-                        # and the resume gate's size check threw away progress.
-                        self.t.downloaded = downloaded
-                        self.t.seg_done = done
+                        # Persist only whole-segment boundaries during autosave.
+                        with self.t.lock:
+                            self.t.downloaded = downloaded
+                            self.t.seg_done = done
                         # estimate total size from average segment so far -> live %
                         self.t.total_size = int(downloaded / done * total)
                 finally:
