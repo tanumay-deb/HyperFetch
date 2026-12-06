@@ -26,7 +26,10 @@
   #status { font-weight: 600; font-size: 12px; }
 
   .switch { position: relative; width: 36px; height: 20px; display: inline-block; }
-  .switch input { display: none; }
+  /* Hidden from the eye only: display:none took the switch away from the
+     keyboard and from screen readers (2026-12-06). */
+  .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+  .switch input:focus-visible + .slider { outline: 2px solid #e5e9f5; outline-offset: 2px; }
   .slider {
     position: absolute; inset: 0; background: #243352;
     border-radius: 10px; transition: .2s; cursor: pointer;
@@ -81,9 +84,9 @@
   </div>
 
   <div class="card row">
-    <span class="muted">Auto Capture Links</span>
+    <span class="muted" id="enabledLbl">Auto Capture Links</span>
     <label class="switch">
-      <input type="checkbox" id="enabled">
+      <input type="checkbox" id="enabled" aria-labelledby="enabledLbl">
       <span class="slider"></span>
     </label>
   </div>
