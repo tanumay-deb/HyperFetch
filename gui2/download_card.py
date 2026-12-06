@@ -197,7 +197,7 @@ class DownloadCardWidget(QFrame):
         # so multi-queue membership is visible at a glance
         self.qbadge = QLabel("")
         self.qbadge.setStyleSheet(
-            f"font-size: {fpx(10)}; font-weight: 700; color: {COLORS['accent2']}; "
+            f"font-size: {fpx(10)}; font-weight: 700; color: {COLORS['accent_text']}; "
             f"background: {COLORS['surface2']}; border-radius: 6px; padding: 1px 7px;")
         self.qbadge.setVisible(False)
         self.spark = Sparkline()

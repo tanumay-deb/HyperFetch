@@ -142,7 +142,7 @@ class DownloadList(QScrollArea):
         v.addLayout(rh)
 
         hint = QLabel("or drag files & links anywhere in the window"); hint.setAlignment(Qt.AlignCenter)
-        hint.setStyleSheet(f"font-size: {fpx(11)};color:{COLORS['faint']};background:transparent;")
+        hint.setStyleSheet(f"font-size: {fpx(11)};color:{COLORS['muted']};background:transparent;")
         v.addSpacing(10); v.addWidget(hint)
         return w
 

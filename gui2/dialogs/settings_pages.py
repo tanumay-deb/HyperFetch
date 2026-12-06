@@ -139,7 +139,7 @@ class PageBuilderMixin:
             f"QPushButton {{ background: {COLORS['surface2']}; color: {COLORS['text']};"
             f" border: 1px solid {COLORS['border']}; border-radius: 7px; padding: 6px 16px; font-weight: 600; }}"
             f"QPushButton:hover {{ background: {COLORS['card_hover']}; }}"
-            f"QPushButton:pressed {{ background: {COLORS['accent']}; color: white; }}")
+            f"QPushButton:pressed {{ background: {COLORS['accent_fill']}; color: {COLORS['on_accent']}; }}")
 
         def do_copy():
             QApplication.clipboard().setText(get_text())

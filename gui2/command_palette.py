@@ -28,7 +28,7 @@ class CommandPalette(QDialog):
             f" border: 1px solid {COLORS['border']}; border-radius: 8px; padding: 10px 12px; font-size: {fpx(15)}; }}"
             f"QListWidget {{ background: transparent; border: none; color: {COLORS['text']}; outline: 0; }}"
             f"QListWidget::item {{ padding: 8px 10px; border-radius: 7px; }}"
-            f"QListWidget::item:selected {{ background: {COLORS['accent']}; color: white; }}")
+            f"QListWidget::item:selected {{ background: {COLORS['accent_fill']}; color: {COLORS['on_accent']}; }}")
 
         v = QVBoxLayout(self); v.setContentsMargins(12, 12, 12, 12); v.setSpacing(8)
         self.search = QLineEdit(); self.search.setPlaceholderText("Type a command…  (Esc to close)")

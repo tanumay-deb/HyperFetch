@@ -57,7 +57,7 @@ class NavRow(QFrame):
         self.lbl = QLabel(label)
         self.lbl.setStyleSheet(f"background: transparent; font-weight: 600; color: {COLORS['muted']};")
         self.cnt = QLabel("")
-        self.cnt.setStyleSheet(f"background: transparent; color: {COLORS['faint']}; font-size: {fpx(12)};")
+        self.cnt.setStyleSheet(f"background: transparent; color: {COLORS['muted']}; font-size: {fpx(12)};")
         self._h.addWidget(self.ic)
         self._h.addWidget(self.lbl)
         self._h.addStretch()

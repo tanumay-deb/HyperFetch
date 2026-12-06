@@ -663,7 +663,7 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         
         self.del_btn = QPushButton("Delete")
         self.del_btn.setObjectName("delBtn")
-        self.del_btn.setStyleSheet(f"color: white; background: {palette.COLORS['error']}; font-weight: 600; padding: 6px 16px; border-radius: 6px; border: none;")
+        self.del_btn.setStyleSheet(f"color: {palette.COLORS['on_error']}; background: {palette.COLORS['error_fill']}; font-weight: 600; padding: 6px 16px; border-radius: 6px; border: none;")
         self.del_btn.setCursor(Qt.PointingHandCursor)
         self.del_btn.clicked.connect(self._del_selected)
         top.addWidget(self.del_btn)

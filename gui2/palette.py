@@ -51,10 +51,12 @@ LIGHT = {
     "faint":     "#98a2b3",
     "accent":    "#7c5cff",
     "accent2":   "#9277ff",
-    "success":   "#16a34a",
-    "warning":   "#d97706",
+    # darker than the dark theme's: as text they reach 4.5:1 on every light
+    # background (#16a34a / #d97706 / #0284c7 read at 2.8-3.6:1, 2026-12-06)
+    "success":   "#147a3a",
+    "warning":   "#a84f08",
     "error":     "#dc2626",
-    "info":      "#0284c7",
+    "info":      "#0369a1",
 }
 COLORS = dict(DARK)
 _THEME = "dark"
@@ -91,6 +93,7 @@ def set_theme(name):
     COLORS.update(base)
     if acc:
         COLORS["accent"], COLORS["accent2"] = acc, acc2
+    _derive()
     return _THEME
 
 
@@ -106,6 +109,7 @@ def set_accent(key_or_hex):
     COLORS["accent"] = hexv
     # a slightly lighter sibling for gradients
     COLORS["accent2"] = _lighten(hexv, 0.15)
+    _derive()
     try:
         import sys
         from gui import theme as _gtheme
@@ -123,6 +127,68 @@ def set_accent(key_or_hex):
     return hexv
 
 
+# ---------------------------------------------------------------- contrast
+# Words must reach 4.5:1 on what is behind them (WCAG 1.4.3). The accent can be
+# any of seven colours: white on orange, green or cyan read at about 2:1, and
+# accent-coloured words at 3.4:1 (2026-12-06). These keys are worked out from
+# the theme and the accent, so every place that puts words on a colour, or a
+# colour on words, uses the same rule.
+_WHITE, _DARK_TEXT = "#ffffff", "#0f1729"
+
+
+def _lum(h):
+    r, g, b = (int(h.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    lin = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in (r, g, b)]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def contrast(a, b):
+    """WCAG contrast ratio of two #rrggbb colours."""
+    x, y = sorted((_lum(a), _lum(b)))
+    return (y + 0.05) / (x + 0.05)
+
+
+def _mix(h, toward, amt):
+    a = [int(h.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)]
+    t = [int(toward.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)]
+    return "#%02x%02x%02x" % tuple(round(x + (y - x) * amt) for x, y in zip(a, t))
+
+
+def _readable(fg, backgrounds, toward):
+    """`fg`, moved toward `toward` only as far as 4.5:1 on every background needs."""
+    for i in range(41):
+        c = _mix(fg, toward, i / 40)
+        if min(contrast(c, b) for b in backgrounds) >= 4.5:
+            return c
+    return toward
+
+
+def _fill(bg, white=False):
+    """(fill, words) for words on `bg`: white or dark, whichever reads better;
+    when neither reaches 4.5:1 - or white is wanted (a red Delete) and does
+    not - the fill darkens until white does."""
+    words = _WHITE if white else max((_WHITE, _DARK_TEXT), key=lambda t: contrast(t, bg))
+    if contrast(words, bg) >= 4.5:
+        return bg, words
+    for i in range(1, 41):
+        c = _mix(bg, "#000000", i / 80)
+        if contrast(_WHITE, c) >= 4.5:
+            return c, _WHITE
+    return "#000000", _WHITE
+
+
+def _derive():
+    c = COLORS
+    behind = [c[k] for k in ("bg", "surface", "surface2", "card", "card_hover")]
+    c["accent_text"] = _readable(c["accent"], behind, c["text"])
+    c["accent_fill"], c["on_accent"] = _fill(c["accent"])
+    # the other end of a gradient, or a hover: further from the words, never nearer
+    away = "#000000" if c["on_accent"] == _WHITE else "#ffffff"
+    c["accent_fill2"] = _mix(c["accent_fill"], away, 0.08)
+    c["error_fill"], c["on_error"] = _fill(c["error"], white=True)
+    c["error_fill2"] = _mix(c["error_fill"], "#000000" if c["on_error"] == _WHITE else "#ffffff", 0.08)
+
+
 def _lighten(hex_color, amt):
     try:
         h = hex_color.lstrip("#")
@@ -134,6 +200,8 @@ def _lighten(hex_color, amt):
     except (ValueError, IndexError):
         return hex_color
 
+
+_derive()
 
 # ---------------------------------------------------------------- font scale
 # Settings -> Appearance -> Font Size. Qt stylesheet font-size ALWAYS beats
@@ -201,10 +269,10 @@ QPushButton:hover {{ background: {c['card_hover']}; border-color: {c['border2']}
 QPushButton:disabled {{ color: {c['faint']}; background: {c['surface']}; }}
 
 QPushButton#primary {{
-    background: qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 {c['accent']}, stop:1 {c['accent2']});
-    border: none; color: white; padding: 11px 18px; font-weight: 700; font-size: {fpx(14)};
+    background: qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 {c['accent_fill']}, stop:1 {c['accent_fill2']});
+    border: none; color: {c['on_accent']}; padding: 11px 18px; font-weight: 700; font-size: {fpx(14)};
 }}
-QPushButton#primary:hover {{ background: {c['accent2']}; }}
+QPushButton#primary:hover {{ background: {c['accent_fill2']}; }}
 /* The plain :disabled rule above loses to #primary's own colours, so a main
    button that could not be pressed looked as if it could. */
 QPushButton#primary:disabled {{ background: {c['surface2']}; color: {c['muted']}; }}
@@ -219,7 +287,7 @@ QPushButton#pill {{
     padding: 6px 16px; color: {c['muted']}; font-weight: 600;
 }}
 QPushButton#pill:hover {{ color: {c['text']}; border-color: {c['border2']}; }}
-QPushButton#pill:checked {{ background: {c['accent']}; border-color: {c['accent']}; color: white; }}
+QPushButton#pill:checked {{ background: {c['accent_fill']}; border-color: {c['accent_fill']}; color: {c['on_accent']}; }}
 
 /* Keyboard focus, seen (2026-12-06): a focused button, pill or checkbox looked
    exactly like the rest. The ring is the text colour - it stands out on the
@@ -239,7 +307,7 @@ QCheckBox::indicator:focus {{ border-color: {c['text']}; }}
 /* ---------- inputs ---------- */
 QLineEdit, QComboBox, QSpinBox, QTimeEdit, QDateTimeEdit {{
     background: {c['surface2']}; border: 1px solid {c['border']}; border-radius: 9px;
-    padding: 9px 12px; selection-background-color: {c['accent']}; color: {c['text']};
+    padding: 9px 12px; selection-background-color: {c['accent_fill']}; selection-color: {c['on_accent']}; color: {c['text']};
 }}
 QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QTimeEdit:focus, QDateTimeEdit:focus {{ border-color: {c['accent']}; }}
 /* Without this a disabled field looked exactly like a live one — the Web
@@ -254,7 +322,7 @@ QComboBox::drop-down {{ border: none; width: 26px; }}
 QComboBox::down-arrow {{ image: url({_COMBO_ARROW}); width: 14px; height: 14px; margin-right: 8px; }}
 QComboBox QAbstractItemView {{
     background: {c['surface2']}; border: 1px solid {c['border']};
-    selection-background-color: {c['accent']}; outline: none;
+    selection-background-color: {c['accent_fill']}; selection-color: {c['on_accent']}; outline: none;
 }}
 QSpinBox::up-button, QSpinBox::down-button {{ width: 18px; background: {c['surface']}; border: none; }}
 
@@ -270,7 +338,7 @@ QTabBar::tab {{
     background: {c['surface2']}; color: {c['muted']}; border: 1px solid {c['border']};
     padding: 9px 22px; margin-right: 6px; border-radius: 9px; font-weight: 700;
 }}
-QTabBar::tab:selected {{ background: {c['accent']}; color: white; border-color: {c['accent']}; }}
+QTabBar::tab:selected {{ background: {c['accent_fill']}; color: {c['on_accent']}; border-color: {c['accent_fill']}; }}
 QTabBar::tab:hover:!selected {{ color: {c['text']}; }}
 
 /* ---------- checkbox / toggle ---------- */
@@ -311,7 +379,7 @@ QTableWidget, QTableView {{
     gridline-color: {c['border']}; outline: none;
 }}
 QTableWidget::item, QTableView::item {{ padding: 6px 8px; border: none; }}
-QTableWidget::item:selected, QTableView::item:selected {{ background: {c['accent']}; color: white; }}
+QTableWidget::item:selected, QTableView::item:selected {{ background: {c['accent_fill']}; color: {c['on_accent']}; }}
 QHeaderView::section {{
     background: {c['bg']}; color: {c['muted']}; border: none;
     border-bottom: 1px solid {c['border']}; padding: 7px 8px; font-weight: 700;

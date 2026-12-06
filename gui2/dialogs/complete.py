@@ -139,7 +139,7 @@ class CompleteDialog(QDialog):
         name = ElideLabel(t.filename or "download")
         name.setToolTip(t.filename or "")
         name.setStyleSheet(f"font-size: 13px; font-weight:700; color:{COLORS['text']}; background:transparent;")
-        size = QLabel(human_size(t.total_size or t.downloaded)); size.setStyleSheet(f"color:{COLORS['accent']}; font-weight: 600; font-size:11px; background:transparent;")
+        size = QLabel(human_size(t.total_size or t.downloaded)); size.setStyleSheet(f"color:{COLORS['accent_text']}; font-weight: 600; font-size:11px; background:transparent;")
         nm.addWidget(name); nm.addWidget(size)
         top.addWidget(ic); top.addSpacing(8); top.addLayout(nm, 1)
         pg.addLayout(top)
@@ -186,7 +186,7 @@ class CompleteDialog(QDialog):
         ofd.setStyleSheet(_flat)
 
         close = QPushButton("Close"); close.setObjectName("primary"); close.clicked.connect(self.accept)
-        close.setStyleSheet(f"QPushButton {{ padding: 7px 16px; font-weight: 700; background: {COLORS['accent']}; color: white; border: none; border-radius: 8px; }}"
+        close.setStyleSheet(f"QPushButton {{ padding: 7px 16px; font-weight: 700; background: {COLORS['accent_fill']}; color: {COLORS['on_accent']}; border: none; border-radius: 8px; }}"
                             f"QPushButton:hover {{ background: {COLORS['accent']}dd; }}")
 
         # It appears unasked, over whatever the user is typing: Enter closes it.

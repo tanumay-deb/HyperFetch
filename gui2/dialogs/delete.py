@@ -207,7 +207,7 @@ class DeleteDialog(QDialog):
         }}
 
         #sub{{
-            color:{COLORS['faint']};
+            color:{COLORS['muted']};
             font-size:11px;
             margin-left:24px;
         }}
@@ -220,7 +220,7 @@ class DeleteDialog(QDialog):
             border:none;
             border-radius:8px;
             padding:8px 16px;
-            color:white;
+            color:{COLORS['text']};
             font-size:13px;
         }}
 
@@ -235,11 +235,12 @@ class DeleteDialog(QDialog):
         }}
 
         #delete{{
-            background:{COLORS['error']};
+            background:{COLORS['error_fill']};
+            color:{COLORS['on_error']};
         }}
 
         #delete:hover{{
-            background:#EA4335;
+            background:{COLORS['error_fill2']};
         }}
 
         #closeBtn{{

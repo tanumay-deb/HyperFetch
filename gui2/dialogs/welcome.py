@@ -44,7 +44,7 @@ class WelcomeDialog(QDialog):
         for i, txt in enumerate(_STEPS, 1):
             row = QHBoxLayout(); row.setSpacing(10)
             num = QLabel(str(i)); num.setFixedSize(22, 22); num.setAlignment(Qt.AlignCenter)
-            num.setStyleSheet(f"background:{COLORS['accent']};color:white;border-radius:11px;font-weight:800;")
+            num.setStyleSheet(f"background: {COLORS['accent_fill']}; color: {COLORS['on_accent']};border-radius:11px;font-weight:800;")
             lbl = QLabel(txt); lbl.setWordWrap(True); lbl.setTextFormat(Qt.RichText)
             lbl.setOpenExternalLinks(True)        # store link opens in the browser
             lbl.setStyleSheet(f"color:{COLORS['text']};background:transparent;")
@@ -61,7 +61,7 @@ class WelcomeDialog(QDialog):
             f"QPushButton {{ background: {COLORS['surface2']}; color: {COLORS['text']};"
             f" border: 1px solid {COLORS['border']}; border-radius: 7px; padding: 6px 16px; font-weight: 600; }}"
             f"QPushButton:hover {{ background: {COLORS['card_hover']}; }}"
-            f"QPushButton:pressed {{ background: {COLORS['accent']}; color: white; }}")
+            f"QPushButton:pressed {{ background: {COLORS['accent_fill']}; color: {COLORS['on_accent']}; }}")
 
         def _copy():
             QApplication.clipboard().setText(token)

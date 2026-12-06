@@ -58,7 +58,7 @@ class HostRulesDialog(QDialog):
                 it.widget().deleteLater()
         if not self.rules:
             empty = QLabel("No rules yet — add one below.")
-            empty.setStyleSheet(f"color:{COLORS['faint']};background:transparent;")
+            empty.setStyleSheet(f"color:{COLORS['muted']};background:transparent;")
             self._rows.addWidget(empty)
             return
         for host in sorted(self.rules):

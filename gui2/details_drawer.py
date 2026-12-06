@@ -184,7 +184,7 @@ class _FileRow(QWidget):
         h.addWidget(self.lbl_size)
         
         self.lbl_status = QLabel("Idle"); self.lbl_status.setFixedWidth(60)
-        self.lbl_status.setStyleSheet(f"color: {COLORS['accent']}; font-size: {fpx(11)}; background: transparent; border: none;")
+        self.lbl_status.setStyleSheet(f"color: {COLORS['accent_text']}; font-size: {fpx(11)}; background: transparent; border: none;")
         h.addWidget(self.lbl_status)
         
         pc = QHBoxLayout(); pc.setSpacing(6)
@@ -213,11 +213,11 @@ class _FileRow(QWidget):
         if status == "Completed":
             self.lbl_status.setStyleSheet(f"color: {COLORS['success']}; font-size: {fpx(11)}; background: transparent; border: none;")
         elif status == "Downloading":
-            self.lbl_status.setStyleSheet(f"color: {COLORS['accent']}; font-size: {fpx(11)}; background: transparent; border: none;")
+            self.lbl_status.setStyleSheet(f"color: {COLORS['accent_text']}; font-size: {fpx(11)}; background: transparent; border: none;")
         elif status == "Waiting":
             self.lbl_status.setStyleSheet(f"color: {COLORS['warning']}; font-size: {fpx(11)}; background: transparent; border: none;")
         else:
-            self.lbl_status.setStyleSheet(f"color: {COLORS['accent']}; font-size: {fpx(11)}; background: transparent; border: none;")
+            self.lbl_status.setStyleSheet(f"color: {COLORS['accent_text']}; font-size: {fpx(11)}; background: transparent; border: none;")
 
 class DetailsDrawer(QFrame):
 
@@ -271,7 +271,7 @@ class DetailsDrawer(QFrame):
                 padding: 6px 11px; margin: 0 3px 12px 0; border-radius: 12px; font-weight: 700;
             }}
             QTabBar::tab:hover {{ background: {COLORS['surface2']}; color: {COLORS['text']}; }}
-            QTabBar::tab:selected {{ background: {COLORS['accent']}; color: white; }}
+            QTabBar::tab:selected {{ background: {COLORS['accent_fill']}; color: {COLORS['on_accent']}; }}
             QTabBar QToolButton {{
                 background: {COLORS['surface2']}; border: 1px solid {COLORS['border']};
                 border-radius: 6px; margin-bottom: 12px;
@@ -1371,7 +1371,7 @@ class DetailsDrawer(QFrame):
         
         self.export_logs_btn = QPushButton(" Export Logs")
         self.export_logs_btn.setIcon(themed_icon("download", "white"))
-        self.export_logs_btn.setStyleSheet(f"background: {COLORS['accent']}; color: white; border-radius: 4px; padding: 6px 12px; font-weight: bold;")
+        self.export_logs_btn.setStyleSheet(f"background: {COLORS['accent_fill']}; color: {COLORS['on_accent']}; border-radius: 4px; padding: 6px 12px; font-weight: bold;")
         self.export_logs_btn.clicked.connect(self._export_logs)
         
         bot_bar.addWidget(self.logs_count_lbl)

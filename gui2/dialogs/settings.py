@@ -54,7 +54,7 @@ class SettingsDialogV2(PageBuilderMixin, QDialog):
         self.nav.setStyleSheet(
             f"QListWidget{{background:transparent;border:none;outline:none;}}"
             f"QListWidget::item{{padding:6px 10px;border-radius:7px;color:{COLORS['muted']};font-weight:700;margin-bottom:1px;}}"
-            f"QListWidget::item:selected{{background:{COLORS['accent']};color:white;}}")
+            f"QListWidget::item:selected{{background: {COLORS['accent_fill']}; color: {COLORS['on_accent']};}}")
             
         icons = ["settings", "download", "link", "magnet", "open", "link",
                  "program", "menu", "info"]
