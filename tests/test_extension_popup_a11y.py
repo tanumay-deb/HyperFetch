@@ -46,3 +46,12 @@ def test_the_capture_switch_can_be_reached_and_has_a_name():
     tag, attrs = p.tags["enabled"]
     said = attrs.get("aria-labelledby")
     assert said and p.text[said].strip() == "Auto Capture Links"
+
+
+def test_the_token_box_has_a_name_and_the_page_a_language():
+    """A placeholder is no name (it goes as the box fills), and a page with no
+    language is read in whatever voice the reader guesses (WCAG 3.1.1)."""
+    page = _page()
+    assert '<html lang="en">' in page
+    p = _Ids(); p.feed(page)
+    assert "Pairing" in (p.tags["token"][1].get("aria-label") or "")
