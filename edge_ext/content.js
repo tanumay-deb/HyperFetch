@@ -501,7 +501,7 @@ function updatePanel() {
     header.className = "header";
     header.innerHTML = `<span>Media Found</span><span class="hdr-btns">` +
       `<button class="hide-btn" title="Hide every download button on this page until it is reloaded">Hide buttons</button>` +
-      `<button class="close-btn">&times;</button></span>`;
+      `<button class="close-btn" aria-label="Close list">&times;</button></span>`;
     header.querySelector(".close-btn").onclick = () => {
       listContainer.style.display = "none";
     };
@@ -1057,12 +1057,19 @@ function createOverlay(video) {
   const btnMain = document.createElement('button');
   btnMain.className = 'btn';
   btnMain.type = 'button';
-  btnMain.innerHTML = '<span class="ico">⬇</span><span class="lbl">Download</span>';
+  btnMain.innerHTML = '<span class="ico" aria-hidden="true">⬇</span><span class="lbl">Download</span>';
+  // Named in words of its own: small (a thumbnail's arrow) its word is hidden,
+  // and a screen reader said "down arrow, button" (2026-12-06).
+  const NAME = 'Download with HyperFetch';
+  btnMain.setAttribute('aria-label', NAME);
 
   const btnArrow = document.createElement('button');
   btnArrow.className = 'btn-arrow';
   btnArrow.type = 'button';
   btnArrow.innerHTML = '▼';
+  btnArrow.setAttribute('aria-label', 'Choose quality');
+  btnArrow.setAttribute('aria-haspopup', 'true');
+  btnArrow.setAttribute('aria-expanded', 'false');
 
   const menu = document.createElement('div');
   menu.className = 'menu';
@@ -1078,6 +1085,19 @@ function createOverlay(video) {
   shadow.appendChild(container);
 
   let currentDl = null;
+  const setOpen = (on) => {
+    menu.classList.toggle('open', on);
+    btnArrow.setAttribute('aria-expanded', String(on));
+  };
+  const sent = () => {                     // shown, and said: "Sent to HyperFetch"
+    const lbl = btnMain.querySelector('.lbl');
+    if (lbl) lbl.textContent = 'Sent ✓';
+    btnMain.setAttribute('aria-label', 'Sent to HyperFetch');
+    setTimeout(() => {
+      if (lbl) lbl.textContent = 'Download';
+      btnMain.setAttribute('aria-label', NAME);
+    }, 2000);
+  };
 
   btnMain.addEventListener('click', (e) => {
     e.preventDefault();
@@ -1087,19 +1107,18 @@ function createOverlay(video) {
     updateState(getVideoDownload(video));
     if (!currentDl) return;
     sendToApp(currentDl.url, currentDl.filename, { hlsMaster: currentDl.master });
-    menu.classList.remove('open');
-    const lbl = btnMain.querySelector('.lbl');
-    if (lbl) { lbl.textContent = 'Sent ✓'; setTimeout(() => { lbl.textContent = 'Download'; }, 2000); }
+    setOpen(false);
+    sent();
   });
 
   btnArrow.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    menu.classList.toggle('open');
+    setOpen(!menu.classList.contains('open'));
   });
 
   container.addEventListener('mouseleave', () => {
-    menu.classList.remove('open');
+    setOpen(false);
   });
 
   (document.fullscreenElement || document.body).appendChild(host);
@@ -1131,16 +1150,15 @@ function createOverlay(video) {
           e.stopPropagation();
           const name = currentDl.filename.replace(/\.m3u8$/i, '') + ' ' + v.label + '.m3u8';
           sendToApp(v.url, name, { hlsMaster: currentDl.master });
-          menu.classList.remove('open');
-          const lbl = btnMain.querySelector('.lbl');
-          if (lbl) { lbl.textContent = 'Sent ✓'; setTimeout(() => { lbl.textContent = 'Download'; }, 2000); }
+          setOpen(false);
+          sent();
         };
         menu.appendChild(item);
       });
     } else {
       btnArrow.style.display = 'none';
       menu.innerHTML = '';
-      menu.classList.remove('open');
+      setOpen(false);
     }
   };
 

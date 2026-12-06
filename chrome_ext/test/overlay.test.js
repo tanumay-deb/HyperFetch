@@ -253,6 +253,28 @@ async function test(name, fn) {
   // menu closed on the way down to its options before any could be picked. The
   // gap is the wrapper's padding now, so it is part of the badge. jsdom has no
   // layout, so this pins the structure; the moves were checked in a browser.
+  // 2026-12-06: small, the button's word is hidden and it read "down arrow";
+  // the quality arrow and the panel's close had no names at all.
+  await test('the buttons say what they do, small or not', async () => {
+    const { win } = makeEnv({ openShadow: true });
+    const thumb = mkVideo(win, { src: 'https://cdn.x/t.mp4', w: 200, h: 112 });
+    win.document.body.appendChild(thumb);
+    await wait(300);
+    const root = badges(win)[0].shadowRoot;
+    const main = root.querySelector('.btn'), arrow = root.querySelector('.btn-arrow');
+    assert.ok(root.querySelector('.badge-container').classList.contains('small'));
+    assert.strictEqual(main.getAttribute('aria-label'), 'Download with HyperFetch');
+    assert.strictEqual(root.querySelector('.ico').getAttribute('aria-hidden'), 'true');
+    assert.strictEqual(arrow.getAttribute('aria-label'), 'Choose quality');
+    assert.strictEqual(arrow.getAttribute('aria-expanded'), 'false');
+    arrow.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+    assert.strictEqual(arrow.getAttribute('aria-expanded'), 'true', 'open, not said');
+    root.querySelector('.badge-container').dispatchEvent(new win.MouseEvent('mouseleave'));
+    assert.strictEqual(arrow.getAttribute('aria-expanded'), 'false', 'closed, not said');
+    main.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+    assert.strictEqual(main.getAttribute('aria-label'), 'Sent to HyperFetch');
+  });
+
   await test('the quality menu cannot close on the way down to it', async () => {
     const { win } = makeEnv({ openShadow: true });
     win.document.body.appendChild(mkVideo(win, { src: 'https://cdn.x/a.mp4' }));
