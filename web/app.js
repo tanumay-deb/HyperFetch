@@ -542,6 +542,10 @@ function update(c, d, bps, serial) {
   if (c.name.textContent !== name) {
     c.name.textContent = name;
     c.name.title = name;
+    /* Each card's controls name its file: twenty cards read "Select this
+       download, check box" and "progress bar 40%" alike (2026-12-06). */
+    c.pick.setAttribute("aria-label", "Select " + name);
+    c.track.setAttribute("aria-label", name);
   }
 
   const glyph = d.isTorrent ? "i-magnet"
@@ -579,7 +583,7 @@ function update(c, d, bps, serial) {
   const toggle = running ? "pause"
                : (d.status === "Paused" || d.status === "Error" || d.status === "Scheduled") ? "resume" : "";
   /* Only this row is rebuilt, and only when the state it depends on changes. */
-  const key = toggle + (d.status === "Completed" ? "+save" : "");
+  const key = toggle + (d.status === "Completed" ? "+save" : "") + "|" + name;
   if (c.buttons !== key) {
     const out = [];
     if (toggle === "pause") out.push(iconBtn("pause", "i-pause", "Pause"));
@@ -588,6 +592,7 @@ function update(c, d, bps, serial) {
     out.push(iconBtn("delete", "i-trash", "Remove from list", "danger"));
     // A phone has no right-click, so the same menu needs a button of its own.
     out.push(iconBtn("more", "i-more", "More actions"));
+    for (const b of out) b.setAttribute("aria-label", b.title + " " + name);   // "Pause a.zip"
     c.act.replaceChildren(...out);
     c.files.replaceChildren();
     c.files.hidden = true;
