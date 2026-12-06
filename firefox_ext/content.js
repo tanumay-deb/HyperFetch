@@ -419,6 +419,12 @@ function updatePanel() {
         border: none; font-size: 18px; padding: 0; 
       }
       .close-btn:hover { color: white; }
+      .hdr-btns { display: flex; align-items: center; gap: 10px; }
+      .hide-btn {
+        cursor: pointer; color: #8b97b8; background: none; font-size: 12px;
+        border: 1px solid #243352; border-radius: 6px; padding: 2px 8px;
+      }
+      .hide-btn:hover { color: white; }
       .item {
         padding: 12px 16px; border-bottom: 1px solid #243352;
         display: flex; flex-direction: column; gap: 6px;
@@ -477,12 +483,29 @@ function updatePanel() {
     const listContainer = document.createElement("div");
     listContainer.id = "list-container";
     
+    // Hide every download button for this page view. Dropping the panel on
+    // the target did it, and nothing else: "Hide buttons" is the same with
+    // one click, for those who cannot drag (WCAG 2.5.7, 2026-12-06). The
+    // corner is NOT re-persisted - otherwise dismissing would also move the
+    // panel to a bottom corner on the next page.
+    const dismissAll = () => {
+      hideBadges();
+      try { chrome.runtime.sendMessage({ type: "HYPERFETCH_HIDE_BADGES" }, () => void chrome.runtime.lastError); }
+      catch (e) { /* the extension was reloaded: this page's own are gone */ }
+      panelContainer.remove();
+      panelContainer = null; panelRoot = null;
+      showToast("Download buttons hidden — reload the page to bring them back");
+    };
+
     const header = document.createElement("div");
     header.className = "header";
-    header.innerHTML = `<span>Media Found</span><button class="close-btn">&times;</button>`;
+    header.innerHTML = `<span>Media Found</span><span class="hdr-btns">` +
+      `<button class="hide-btn" title="Hide every download button on this page until it is reloaded">Hide buttons</button>` +
+      `<button class="close-btn">&times;</button></span>`;
     header.querySelector(".close-btn").onclick = () => {
       listContainer.style.display = "none";
     };
+    header.querySelector(".hide-btn").onclick = dismissAll;
     listContainer.appendChild(header);
     
     const itemsDiv = document.createElement("div");
@@ -533,16 +556,8 @@ function updatePanel() {
         window.removeEventListener("pointerup", up, true);
         dropZone.classList.remove("show", "armed");
         if (!dragged) return;
-        if (armed) {
-          // dropped on the target: hide for this page view only. Corner is NOT
-          // re-persisted — otherwise dismissing would also move the panel to a
-          // bottom corner on the next page.
-          hideBadges();
-          try { chrome.runtime.sendMessage({ type: "HYPERFETCH_HIDE_BADGES" }, () => void chrome.runtime.lastError); }
-          catch (e) { /* the extension was reloaded: this page's own are gone */ }
-          panelContainer.remove();
-          panelContainer = null; panelRoot = null;
-          showToast("Download buttons hidden — reload the page to bring them back");
+        if (armed) {                         // dropped on the target
+          dismissAll();
           return;
         }
         // snap to the nearest corner and persist it

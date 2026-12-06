@@ -190,6 +190,28 @@ async function test(name, fn) {
       'a new video got a button');
   });
 
+  // 2026-12-06: the drag was the only way to hide them (WCAG 2.5.7). The
+  // panel's "Hide buttons" does the same with a click.
+  await test('the header\'s Hide buttons hides them all with a click', async () => {
+    const { win, state } = makeEnv();
+    const v = win.document.createElement('video');
+    Object.defineProperty(v, 'currentSrc', { value: 'https://cdn.x/movie.mp4', configurable: true });
+    Object.defineProperty(v, 'src', { value: 'https://cdn.x/movie.mp4', configurable: true });
+    Object.defineProperty(v, 'isConnected', { get: () => !!v.parentNode, configurable: true });
+    v.getBoundingClientRect = () => ({ top: 100, left: 100, right: 740, bottom: 460, width: 640, height: 360 });
+    win.document.body.appendChild(v);
+    await buildPanel(win, state);
+    await wait(300);
+    assert.strictEqual(win.document.querySelectorAll('.hyperfetch-video-badge').length, 1);
+    const hide = shadow(win).querySelector('.hide-btn');
+    assert.ok(hide && hide.tagName === 'BUTTON' && hide.textContent === 'Hide buttons');
+    hide.click();
+    assert.strictEqual(panelHost(win), null, 'panel dismissed');
+    assert.strictEqual(win.document.querySelectorAll('.hyperfetch-video-badge').length, 0,
+      'a video button stayed');
+    assert.ok(state.told.some((m) => m.type === 'HYPERFETCH_HIDE_BADGES'), 'the frames were not told');
+  });
+
   console.log(`\n${passed} passed` + (process.exitCode ? ' (with failures)' : ''));
   // content.js installs setInterval timers on the jsdom window which keep the
   // node event loop alive; exit explicitly once assertions are done.
