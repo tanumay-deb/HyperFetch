@@ -752,6 +752,21 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         self._search = text.strip().lower()
         self.refresh()
 
+    def _status_bar_last(self):
+        """Tab ends at the status bar. Qt puts a widget made later at the end of
+        the Tab order, so the cards (made as they come) followed the status
+        bar, and Tab went list -> theme button -> cards (2026-12-06)."""
+        bar = getattr(self, "status_bar", None)
+        if bar is None:
+            return
+        stops = [w for w in (bar.feedback, bar.theme_btn) if w is not None]
+        prev = self.previousInFocusChain()          # the end of the window's Tab order
+        if prev is stops[-1]:
+            return
+        for w in stops:
+            QWidget.setTabOrder(prev, w)
+            prev = w
+
     def _sl_map(self):
         """{task id: serial number} ranked by when each download was ADDED.
 
@@ -921,6 +936,7 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         histories = {tid: list(dq) for tid, dq in self._spark.items()}
         self.list.set_tasks(self._visible_tasks(), speeds, histories, self._sl_map(),
                             listed=len(self.queue.tasks))
+        self._status_bar_last()
         self.sidebar.set_counts(self._counts())
         # seeders only mean something when a torrent is running; an HTTP-only
         # list would just show a permanent 0 that explains nothing. Seeds /
