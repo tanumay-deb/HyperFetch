@@ -206,6 +206,40 @@ def test_backup_is_rotated_and_used_for_recovery(tmp_path, monkeypatch):
     assert stub._state_load_failed is False              # saving stays enabled
 
 
+@pytest.mark.parametrize("damaged", [b"", b" \n ", b"\xff"])
+def test_damaged_queue_recovers_backup_without_sweeping(tmp_path, monkeypatch, damaged):
+    import utils
+    stub, cls = _app(tmp_path, monkeypatch)
+    (tmp_path / "downloads.json").write_bytes(damaged)
+    saved = _mk("saved.bin", 100)
+    saved.status = T.PAUSED
+    utils.save_json(stub._state_path + ".bak", [saved.to_dict()])
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    monkeypatch.setattr(utils, "sweep_orphan_temps", lambda _: pytest.fail("unsafe sweep"))
+    cls._load_state(stub)
+    assert [t.id for t in stub.queue.tasks] == [saved.id]
+
+
+def test_save_retains_last_record_when_task_serialization_fails(tmp_path, monkeypatch):
+    stub, cls = _app(tmp_path, monkeypatch)
+    broken, healthy = _mk("broken.bin", 101), _mk("healthy.bin", 102)
+    for t in (broken, healthy):
+        stub.queue.add_task(t, start=False)
+    cls._save_state(stub)
+    saved = broken.to_dict()
+
+    def fail():
+        raise ValueError("cannot encode current state")
+
+    monkeypatch.setattr(broken, "to_dict", fail)
+    healthy.filename = "renamed.bin"
+    cls._save_state(stub)
+    cls._save_state(stub)
+    for name in ("downloads.json", "downloads.json.bak"):
+        rows = json.loads((tmp_path / name).read_text(encoding="utf-8"))
+        assert rows == [saved, healthy.to_dict()]
+
+
 def test_genuinely_absent_file_is_not_a_failure(tmp_path, monkeypatch):
     """A first run has no file at all — that must stay a normal empty list."""
     from gui2.app import DownloadAppV2

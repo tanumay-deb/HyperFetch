@@ -299,10 +299,10 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
                     raw = f.read()
             except FileNotFoundError:
                 return [], True          # first run: genuinely no list yet
-            except OSError:
+            except (OSError, UnicodeError):
                 return [], False         # exists but unreadable -> stay safe
             if not raw.strip():
-                return [], True          # truly empty file
+                return [], False         # a saved empty queue is valid JSON: []
             try:
                 data = json.loads(raw)
             except ValueError:
@@ -341,6 +341,7 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
                     pass
             return kept
 
+        recovered = False
         rows, ok = _read(path)
         if not ok:
             for _ in range(5):
@@ -353,8 +354,10 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
             else:
                 # Last resort: the rotated copy from the previous save. Better
                 # to restore a slightly stale list than to show the user nothing.
-                rows = utils.load_json(path + ".bak", [])
-                if rows:
+                recovered = True
+                backup = path + ".bak"
+                rows, backup_ok = _read(backup)
+                if backup_ok and os.path.isfile(backup):
                     _log.warning("recovered %d download(s) from %s.bak after the "
                                  "main list could not be read", len(rows), path)
                 else:
@@ -390,6 +393,8 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         # once it is a day old - and nobody else's (utils.sweep_orphan_temps:
         # this used to remove every temp file the list did not name, another
         # HyperFetch's downloads among them).
+        if recovered or skipped:
+            return  # incomplete ownership information: keep resumable files
         for path in utils.sweep_orphan_temps({t.id for t in self.queue.tasks}):
             _log.info("removed a temp file no download owns: %s", os.path.basename(path))
 
@@ -407,6 +412,7 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         # serialize per-task: one broken task must never freeze the whole state
         # file (a silently-failing save resurrects days-old statuses on restart)
         rows = []
+        previous = None
         for t in self.queue.tasks:
             if t.status == T.CANCELLED:
                 continue
@@ -415,7 +421,18 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
             except Exception:
                 import logging
                 logging.getLogger("hyperfetch.gui").exception(
-                    "state save: skipping unserializable task %s", getattr(t, "id", "?"))
+                    "state save: cannot serialize task %s", getattr(t, "id", "?"))
+                if previous is None:
+                    previous = {}
+                    for path in (self._state_path, self._state_path + ".bak"):
+                        saved = utils.load_json(path, [])
+                        if isinstance(saved, list):
+                            for row in saved:
+                                if isinstance(row, dict) and isinstance(row.get("id"), str):
+                                    previous.setdefault(row["id"], row)
+                if t.id not in previous:
+                    return  # no safe representation; retry on the next save
+                rows.append(previous[t.id])
         rows += self.queue.unreadable       # what restore could not read stays on disk
         if rows:
             self._held_rows = True          # emptied later, that is the user's doing
