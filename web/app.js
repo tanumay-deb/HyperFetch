@@ -830,12 +830,13 @@ $("bulk").addEventListener("click", async (e) => {
 });
 
 /* id -> position, ranked by when each download was ADDED and computed over
-   EVERY task rather than the visible ones. A card's "#3" identifies it, so it
-   must not change when the list is sorted or filtered. */
+   EVERY unfinished task rather than the visible ones. A card's "#3" identifies
+   it, so it must not change when the list is sorted or filtered. A finished
+   card shows no number and takes none (the desktop's _sl_map does the same). */
 let serials = new Map();
 
 function renumber(downloads) {
-  const order = downloads.slice().sort(
+  const order = downloads.filter((d) => d.status !== "Completed").sort(
     (a, b) => (a.added || 0) - (b.added || 0) || (a.id < b.id ? -1 : 1));
   serials = new Map(order.map((d, i) => [d.id, i + 1]));
 }

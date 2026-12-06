@@ -70,6 +70,25 @@ def test_missing_added_stamp_does_not_crash():
     assert sl[legacy.id] == 1 and sl[fresh.id] == 2
 
 
+
+def test_finished_downloads_take_no_number():
+    """A finished card shows no number, so it must not use one up: with 19
+    finished, 12 running ones read #20-#31 (reported 2026-12-06)."""
+    done = [_mk("done%d" % i, i) for i in range(1, 20)]
+    for t in done:
+        t.status = T.COMPLETED
+    live = [_mk("live%d" % i, 100 + i) for i in range(12)]
+    sl = _win(done + live)
+    assert [sl[t.id] for t in live] == list(range(1, 13))
+    assert not any(t.id in sl for t in done)
+
+
+def test_the_web_page_numbers_unfinished_downloads_only():
+    import os
+    page = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                             "web", "app.js"), encoding="utf-8").read()
+    assert 'downloads.filter((d) => d.status !== "Completed").sort(' in page
+
 # ---- state load/save safety: a failed READ must never become data loss ----
 _made_queues = []
 
