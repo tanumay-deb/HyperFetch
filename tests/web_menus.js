@@ -30,5 +30,18 @@ const tick = () => new Promise((r) => w.setTimeout(r, 50));
   console.log("card menu open: shown", !$("cardMenu").hidden, "focus ->", say(act()), "role", $("cardMenu").getAttribute("role"));
   w.document.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape" })); await tick();
   console.log("card menu Esc: hidden", $("cardMenu").hidden, "focus ->", say(act()));
+  // which filter is on, as a screen reader hears it (test_web_filters_a11y.py)
+  w.document.querySelector('.chip[data-state="paused"]').click(); await tick();
+  console.log("chips pressed:", [...$("chips").children].map((c) => c.dataset.state + "=" + c.getAttribute("aria-pressed")).join(" "));
+  const rows = [...$("nav").children];
+  rows[1].click(); await tick();
+  console.log("nav current:", rows.filter((r) => r.getAttribute("aria-current") === "true").map((r) => r.dataset.cat).join(","));
+  // each card's checkbox, progress bar and buttons carry the file's name
+  const card = w.document.querySelector(".card");
+  if (card) {
+    const pick = card.querySelector(".pick"), track = card.querySelector('[role="progressbar"]');
+    console.log("card names:", pick.getAttribute("aria-label"), "|", track && track.getAttribute("aria-label"), "|",
+      [...card.querySelectorAll(".act button")].map((b) => b.getAttribute("aria-label")).join(", "));
+  }
   process.exit(0);
 })();

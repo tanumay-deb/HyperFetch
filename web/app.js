@@ -181,6 +181,7 @@ function buildNav() {
     const b = document.createElement("button");
     b.className = "nav-row" + (name === cat ? " is-on" : "");
     b.dataset.cat = name;
+    if (name === cat) b.setAttribute("aria-current", "true");
     if (tint) b.style.setProperty("--tint", `var(${tint})`);
 
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -203,7 +204,13 @@ $("nav").addEventListener("click", (e) => {
   const b = e.target.closest(".nav-row");
   if (!b) return;
   cat = b.dataset.cat;
-  for (const r of $("nav").children) r.classList.toggle("is-on", r === b);
+  /* Which filter is on was a class only - a colour to the eye, nothing to a
+     screen reader (2026-12-06): aria-current / aria-pressed say it. */
+  for (const r of $("nav").children) {
+    r.classList.toggle("is-on", r === b);
+    if (r === b) r.setAttribute("aria-current", "true");
+    else r.removeAttribute("aria-current");
+  }
   closeNav();
   render(last);
 });
@@ -212,7 +219,10 @@ $("chips").addEventListener("click", (e) => {
   const b = e.target.closest(".chip");
   if (!b) return;
   state = b.dataset.state;
-  for (const c of $("chips").children) c.classList.toggle("is-on", c === b);
+  for (const c of $("chips").children) {
+    c.classList.toggle("is-on", c === b);
+    c.setAttribute("aria-pressed", String(c === b));
+  }
   render(last);
 });
 
@@ -234,6 +244,7 @@ function buildSortMenu() {
     b.type = "button";
     b.dataset.sort = key;
     b.className = key === sortKey ? "is-on" : "";
+    if (key === sortKey) b.setAttribute("aria-current", "true");
     const name = document.createElement("span");
     name.textContent = key;
     b.append(name);

@@ -149,11 +149,11 @@
 
     <div class="filters">
       <nav id="chips" class="chips" aria-label="Filter by state">
-        <button class="chip is-on" data-state="all">All</button>
-        <button class="chip" data-state="active">Active</button>
-        <button class="chip" data-state="paused">Paused</button>
-        <button class="chip" data-state="done">Completed</button>
-        <button class="chip" data-state="failed">Failed</button>
+        <button class="chip is-on" data-state="all" aria-pressed="true">All</button>
+        <button class="chip" data-state="active" aria-pressed="false">Active</button>
+        <button class="chip" data-state="paused" aria-pressed="false">Paused</button>
+        <button class="chip" data-state="done" aria-pressed="false">Completed</button>
+        <button class="chip" data-state="failed" aria-pressed="false">Failed</button>
       </nav>
       <div class="sortwrap">
         <button id="sortBtn" class="chip sort" aria-controls="sortMenu" aria-expanded="false">
