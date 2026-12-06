@@ -39,6 +39,7 @@ class QueueManager:
 
         self.cond = threading.Condition()
         self._stop = False
+        self._housekeeping_wake = threading.Event()
 
         threading.Thread(target=self._scheduler, daemon=True).start()
 
@@ -66,6 +67,8 @@ class QueueManager:
         given back goes before the first waiting one with a higher number -
         it used to join the end (asked 2026-10-28). Moves made by hand keep
         their place. Call with the lock held."""
+        if task in self._heap:
+            return
         line = sorted(self._heap)
         mine = T.number_key(task)
         at = next((i for i, t in enumerate(line) if T.number_key(t) > mine), len(line))
@@ -153,7 +156,6 @@ class QueueManager:
                 except Exception:
                     log.exception("retention sweep failed")
 
-        self._housekeeping_wake = threading.Event()
         t = threading.Thread(target=loop, name="hyperfetch-retention", daemon=True)
         t.start()
         return t
@@ -419,6 +421,7 @@ class QueueManager:
     def shutdown(self):
         with self.cond:
             self._stop = True
+            self._housekeeping_wake.set()
             self.cond.notify_all()
 
     def wait_active(self, timeout):

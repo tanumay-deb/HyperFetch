@@ -48,6 +48,26 @@ def _wait(cond, timeout=15):
     return False
 
 
+def test_repeated_add_has_one_pending_entry():
+    q = QueueManager()
+    t = T.DownloadTask("https://example.test/file", "file")
+    with q.cond:
+        try:
+            q.add_task(t)
+            q.add_task(t)
+            assert q._heap.count(t) == 1
+        finally:
+            q.shutdown()
+
+
+def test_shutdown_wakes_retention_worker():
+    q = QueueManager()
+    worker = q.start_housekeeping(".", delay=3600, sweep=lambda *_: None)
+    q.shutdown()
+    worker.join(1)
+    assert not worker.is_alive()
+
+
 def test_concurrency_cap(fake_worker):
     q = QueueManager(queues=[{"name": "Main", "max_concurrent": 2}])
     peak = [0]
