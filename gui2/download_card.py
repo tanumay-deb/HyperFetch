@@ -166,7 +166,9 @@ class DownloadCardWidget(QFrame):
         self.chk = QCheckBox()
         self.chk.setStyleSheet(
             f"QCheckBox::indicator {{ width: 18px; height: 18px; border-radius: 4px; "
-            f"border: 1px solid {COLORS['border']}; }}")
+            f"border: 1px solid {COLORS['border']}; }}"
+            f"QCheckBox::indicator:focus {{ border-color: {COLORS['text']}; }}")
+        self._keyboard_only(self.chk)
         root.addWidget(self.chk, 0, Qt.AlignVCenter)
 
         # serial number
@@ -300,7 +302,9 @@ class DownloadCardWidget(QFrame):
         b = QPushButton(); b.setObjectName("iconbtn"); b.setFixedSize(36, 26)
         b.setIcon(themed_icon(icon_name, "text"))
         b.setCursor(Qt.PointingHandCursor)
-        b.setStyleSheet(f"background: {COLORS['surface2']}; border: 1px solid {COLORS['border']}; border-radius: 13px;")
+        b.setStyleSheet(f"QPushButton {{ background: {COLORS['surface2']}; border: 1px solid {COLORS['border']}; border-radius: 13px; }}"
+                        f"QPushButton:focus {{ border-color: {COLORS['text']}; }}")
+        self._keyboard_only(b)
         is_primary = action == "pause"
         b.clicked.connect(
             lambda: self.action.emit(self._primary_action if is_primary else action, self.task_id))
@@ -320,10 +324,37 @@ class DownloadCardWidget(QFrame):
         if self.accessibleDescription() != str(t.status):
             self.setAccessibleDescription(str(t.status))
 
+    def _keyboard_only(self, w):
+        """A click on a card's checkbox or button gives the CARD focus (no ring,
+        and Delete/Space still act on the list); Tab still reaches it."""
+        w.setFocusPolicy(Qt.TabFocus)
+        w.pressed.connect(self._take_focus)
+
+    def _take_focus(self):
+        self.setFocus(Qt.MouseFocusReason)
+
+    def focusInEvent(self, e):
+        # the ring is for focus the keyboard moved here (Tab, or the list's
+        # arrows), not a click - a clicked card shows as selected already
+        self._kb = e.reason() in (Qt.TabFocusReason, Qt.BacktabFocusReason)
+        self._restyle()
+        super().focusInEvent(e)
+
+    def focusOutEvent(self, e):
+        self._kb = False
+        self._restyle()
+        super().focusOutEvent(e)
+
+    def _restyle(self):
+        sel = (f"#card {{ border: 1px solid {COLORS['accent']}; background: {COLORS['card_hover']}; }}"
+               if self._selected else "")
+        ring = f"#card {{ border: 1px solid {COLORS['text']}; }}" if getattr(self, "_kb", False) else ""
+        self.setStyleSheet(sel + ring)
+
     # ---- selection / mouse ----
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton:
-            self.setFocus()
+            self.setFocus(Qt.MouseFocusReason)
             self._press_pos = e.position().toPoint()
             mods = e.modifiers()
             mode = ("toggle" if mods & Qt.ControlModifier
@@ -377,9 +408,7 @@ class DownloadCardWidget(QFrame):
         if on == self._selected:
             return
         self._selected = on
-        self.setStyleSheet(
-            f"#card {{ border: 1px solid {COLORS['accent']}; background: {COLORS['card_hover']}; }}"
-            if on else "")
+        self._restyle()
 
     def update_task(self, t, bps, history=None):
         self.name.setText(t.filename or "download")

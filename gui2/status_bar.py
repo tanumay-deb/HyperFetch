@@ -68,7 +68,9 @@ class StatusBar(QFrame):
         self.theme_btn.setFixedSize(20, 20)
         self.theme_btn.setIconSize(QSize(14, 14))
         self.theme_btn.setCursor(Qt.PointingHandCursor)
-        self.theme_btn.setStyleSheet("QToolButton { border: none; background: transparent; }")
+        self.theme_btn.setStyleSheet(
+            "QToolButton { border: 1px solid transparent; border-radius: 4px; background: transparent; }"
+            f"QToolButton:focus {{ border-color: {COLORS['text']}; }}")
         self.theme_btn.setIcon(themed_icon("sun" if to == "light" else "moon", "muted"))
         self.theme_btn.setToolTip(f"Switch to the {to} theme")
         self.theme_btn.setAccessibleName(self.theme_btn.toolTip())

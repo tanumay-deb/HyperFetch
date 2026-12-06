@@ -18,7 +18,7 @@ from collections import deque
 from PySide6.QtWidgets import (
     QWidget, QHBoxLayout, QVBoxLayout, QLineEdit, QPushButton, QButtonGroup,
     QComboBox, QMenu, QApplication, QDialog, QInputDialog, QMessageBox,
-    QLabel, QSystemTrayIcon, QLayout
+    QLabel, QSystemTrayIcon, QLayout, QAbstractButton
 )
 from PySide6.QtCore import (
     Qt, QTimer, QPropertyAnimation, QParallelAnimationGroup, QEasingCurve, QByteArray, QEvent,
@@ -711,6 +711,11 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
             f"border: 2px dashed {palette.COLORS['accent']}; border-radius: 16px;"
             "font-size: 20px; font-weight: 700;")
         self._drag_overlay.hide()
+        # The window's buttons take focus from Tab, not from a click: the focus
+        # ring (palette) is the keyboard's, and a click leaves focus where it was.
+        for b in self.findChildren(QAbstractButton):
+            if b.focusPolicy() == Qt.StrongFocus:
+                b.setFocusPolicy(Qt.TabFocus)
         # what _reskin takes down and builds again (the layout goes on its own)
         self._ui_parts = [c for c in self.children()
                           if c not in made and not isinstance(c, QLayout)]

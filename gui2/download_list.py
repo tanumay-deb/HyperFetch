@@ -91,6 +91,7 @@ class DownloadList(QScrollArea):
         card = self._cards.get(target)
         if card:
             self.ensureWidgetVisible(card, 0, 40)     # keep it on screen
+            card.setFocus(Qt.TabFocusReason)          # focus goes with the selection, ring and all
         e.accept()
 
     def mousePressEvent(self, e):

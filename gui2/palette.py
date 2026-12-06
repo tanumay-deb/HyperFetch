@@ -221,6 +221,21 @@ QPushButton#pill {{
 QPushButton#pill:hover {{ color: {c['text']}; border-color: {c['border2']}; }}
 QPushButton#pill:checked {{ background: {c['accent']}; border-color: {c['accent']}; color: white; }}
 
+/* Keyboard focus, seen (2026-12-06): a focused button, pill or checkbox looked
+   exactly like the rest. The ring is the text colour - it stands out on the
+   background and on every accent. Borderless buttons keep a clear border so
+   the ring does not move what is inside. Main-window buttons take no focus
+   from a click (_build_ui), so the ring is the keyboard's. */
+QPushButton#primary {{ border: 2px solid transparent; padding: 9px 16px; }}
+QPushButton#ghost {{ border: 1px solid transparent; padding: 7px 9px; }}
+QPushButton#iconbtn {{ border: 1px solid transparent; padding: 5px; }}
+QPushButton#navItem {{ border: 1px solid transparent; padding: 8px 11px; }}
+QPushButton:focus, QToolButton:focus {{ border: 1px solid {c['text']}; }}
+QPushButton#primary:focus {{ border: 2px solid {c['text']}; }}
+QPushButton#ghost:focus, QPushButton#iconbtn:focus, QPushButton#navItem:focus,
+QPushButton#pill:focus {{ border-color: {c['text']}; }}
+QCheckBox::indicator:focus {{ border-color: {c['text']}; }}
+
 /* ---------- inputs ---------- */
 QLineEdit, QComboBox, QSpinBox, QTimeEdit, QDateTimeEdit {{
     background: {c['surface2']}; border: 1px solid {c['border']}; border-radius: 9px;

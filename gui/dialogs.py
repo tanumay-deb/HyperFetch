@@ -5,7 +5,7 @@ them on a runtime theme switch (see ``gui.theme._THEME_CONSUMERS``).
 """
 from PySide6.QtWidgets import QCheckBox
 from PySide6.QtCore import Qt, QPropertyAnimation, QEasingCurve, Property, QRect
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtGui import QColor, QPainter, QPen
 
 from gui.theme import *           # noqa: F401,F403 — colours rebind via apply_theme
 
@@ -15,6 +15,7 @@ class AnimatedToggle(QCheckBox):
         super().__init__(parent)
         self.setFixedSize(40, 22)
         self.setCursor(Qt.PointingHandCursor)
+        self.setFocusPolicy(Qt.TabFocus)          # the ring below is the keyboard's, not a click's
         self._thumb_pos = 2
 
         self.anim = QPropertyAnimation(self, b"thumb_pos", self)
@@ -59,4 +60,8 @@ class AnimatedToggle(QCheckBox):
         p.setBrush(QColor("white"))
         p.setPen(Qt.NoPen)
         p.drawEllipse(self._thumb_pos, 2, 18, 18)
+        if self.hasFocus():                       # keyboard focus, seen (WCAG 2.4.7)
+            p.setPen(QPen(QColor(TEXT), 2))
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(QRect(1, 1, self.width() - 2, self.height() - 2), 10, 10)
         p.end()
