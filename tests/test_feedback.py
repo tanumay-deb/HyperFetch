@@ -61,7 +61,7 @@ def test_no_form_no_link_and_with_one_both_open_it(qapp, monkeypatch):
     monkeypatch.setattr("webbrowser.open", opened.append)
     bar = StatusBar()
     assert "Send feedback" in bar.feedback.text()
-    bar.feedback.linkActivated.emit("#")
+    bar.feedback.click()
     page = _about_page()
     page.feedback_btn.click()
     from gui.theme import APP_VERSION
@@ -99,3 +99,18 @@ def test_windows_11_is_named_11_whatever_the_python(monkeypatch):
     monkeypatch.setattr(feedback.sys, "getwindowsversion",
                         lambda: types.SimpleNamespace(build=19045), raising=False)
     assert feedback.os_name() == "Windows-10-10.0.19045-SP0"     # a real Windows 10
+
+
+def test_the_status_bar_link_is_reached_by_tab_and_works_from_the_keyboard(qapp, monkeypatch):
+    """It was a link in a QLabel: no keyboard focus, so Tab never reached it
+    (2026-12-06; Settings -> About's button was the keyboard's only way)."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from gui2.status_bar import StatusBar
+    monkeypatch.setattr(feedback, "FORM_URL", SAMPLE)
+    opened = []
+    monkeypatch.setattr("webbrowser.open", opened.append)
+    bar = StatusBar()
+    assert bar.feedback.focusPolicy() & Qt.TabFocus
+    QTest.keyClick(bar.feedback, Qt.Key_Space)
+    assert len(opened) == 1

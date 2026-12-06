@@ -4,7 +4,7 @@ switches between dark and light (the window is built again in the other
 palette, DownloadAppV2._reskin; nothing else stops).
 """
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QToolButton
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QToolButton
 
 import feedback
 import task as T
@@ -56,10 +56,18 @@ class StatusBar(QFrame):
         h.addStretch(1)
         self.feedback = None
         if feedback.available():                # no form set: no link
-            self.feedback = QLabel(f'<a href="#" style="color:{COLORS["muted"]};">Send feedback</a>')
+            # A button drawn as a link: a link in a QLabel took no keyboard
+            # focus, so Tab never reached it (2026-12-06).
+            self.feedback = QPushButton("Send feedback")
+            self.feedback.setFocusPolicy(Qt.TabFocus)
             self.feedback.setCursor(Qt.PointingHandCursor)
+            self.feedback.setStyleSheet(
+                f"QPushButton {{ background: transparent; border: 1px solid transparent; border-radius: 4px;"
+                f" padding: 0 3px; color: {COLORS['muted']}; font-size: {fpx(11)}; text-decoration: underline; }}"
+                f"QPushButton:hover {{ color: {COLORS['text']}; }}"
+                f"QPushButton:focus {{ border-color: {COLORS['text']}; }}")
             self.feedback.setToolTip("Opens a short, anonymous form in your browser")
-            self.feedback.linkActivated.connect(lambda _href: feedback.open_form(APP_VERSION))
+            self.feedback.clicked.connect(self._send_feedback)
             h.addWidget(self.feedback)
         h.addWidget(QLabel(f"v{APP_VERSION}"))
         to = "light" if active_theme() == "dark" else "dark"
@@ -77,6 +85,9 @@ class StatusBar(QFrame):
         self.theme_btn.clicked.connect(self.themeClicked)
         h.addWidget(self.theme_btn)
         self.set_totals(0, 0)
+
+    def _send_feedback(self):
+        feedback.open_form(APP_VERSION)
 
     def set_totals(self, down, up):
         size = lambda n: human_size(n) if n else "0 B"
