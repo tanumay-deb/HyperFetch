@@ -395,6 +395,7 @@ function capture(state, item) {
     await wait(40);
     assert.strictEqual(calls.length, 1, 'a download Chrome still has was never handed back');
     assert.deepStrictEqual(state.order, ['cancel', 'suggest']);
+    assert.deepStrictEqual(state.erased, [], "a download Chrome still owns lost its history");
     console.log('  ok  a capture Chrome could not cancel is handed back to it');
   }
 
@@ -789,6 +790,14 @@ function capture(state, item) {
     console.log('  ok  Firefox: a download the app takes is cancelled and cleared');
   }
 
+  {
+    const { state } = makeEnv({ firefox: true, reply: 'queued', cancelFails: true });
+    await wait(10);
+    state.createdHandler(ffItem);
+    await wait(30);
+    assert.deepStrictEqual(state.order, ['cancel']);
+    assert.deepStrictEqual(state.erased, [], 'Firefox still owns the download');
+  }
   {
     const { state } = makeEnv({ firefox: true, reply: 'ignored' });
     await wait(10);

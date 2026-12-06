@@ -635,8 +635,8 @@ if (chrome.downloads && chrome.downloads.onDeterminingFilename) {
               // Cancelled, it is gone: suggest() on it is Chrome's "Unchecked
               // runtime.lastError: Download must be in progress". Not
               // cancelled (it got past us), it is still Chrome's: let it go on.
-              if (chrome.runtime.lastError) release();
-              else { released = true; clearTimeout(timer); }
+              if (chrome.runtime.lastError) { release(); settle(); return; }
+              released = true; clearTimeout(timer);
               chrome.downloads.erase({ id: item.id }, () => { ignoreErr(); settle(); });
             });
           } else {
@@ -675,7 +675,7 @@ if (chrome.downloads && chrome.downloads.onDeterminingFilename) {
         sendToApp(url, name, item.referrer || "", (ok, status, body) => {
           if (ok && body && body.status === "queued") {
             chrome.downloads.cancel(item.id, () => {
-              ignoreErr();
+              if (chrome.runtime.lastError) { settle(); return; }
               chrome.downloads.erase({ id: item.id }, () => { ignoreErr(); settle(); });
             });
           } else {
