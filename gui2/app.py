@@ -430,9 +430,11 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
                             for row in saved:
                                 if isinstance(row, dict) and isinstance(row.get("id"), str):
                                     previous.setdefault(row["id"], row)
-                if t.id not in previous:
-                    return  # no safe representation; retry on the next save
-                rows.append(previous[t.id])
+                if t.id in previous:
+                    rows.append(previous[t.id])     # its last saved row stays
+                # Never saved: nothing on disk to keep. Skipped, and the rest
+                # is saved - stopping the whole save here kept every other
+                # download's progress off disk until a restart (2026-12-06).
         rows += self.queue.unreadable       # what restore could not read stays on disk
         if rows:
             self._held_rows = True          # emptied later, that is the user's doing

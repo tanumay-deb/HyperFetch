@@ -240,6 +240,26 @@ def test_save_retains_last_record_when_task_serialization_fails(tmp_path, monkey
         assert rows == [saved, healthy.to_dict()]
 
 
+
+def test_a_task_never_saved_that_cannot_be_saved_holds_back_no_other(tmp_path, monkeypatch):
+    """It stopped the whole save: a healthy download added beside it never
+    reached disk until a restart."""
+    stub, cls = _app(tmp_path, monkeypatch)
+    old = _mk("old.bin", 100)
+    stub.queue.add_task(old, start=False)
+    cls._save_state(stub)
+    broken, other = _mk("broken.bin", 101), _mk("other.bin", 102)
+
+    def fail():
+        raise ValueError("cannot encode current state")
+
+    monkeypatch.setattr(broken, "to_dict", fail)
+    for t in (broken, other):
+        stub.queue.add_task(t, start=False)
+    cls._save_state(stub)
+    rows = json.loads((tmp_path / "downloads.json").read_text(encoding="utf-8"))
+    assert [r["filename"] for r in rows] == ["old.bin", "other.bin"]
+
 def test_genuinely_absent_file_is_not_a_failure(tmp_path, monkeypatch):
     """A first run has no file at all — that must stay a normal empty list."""
     from gui2.app import DownloadAppV2
