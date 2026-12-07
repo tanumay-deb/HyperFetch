@@ -23,9 +23,14 @@ def _read(*parts):
 
 
 def test_the_readme_opens_with_it():
+    # the title may sit under a centred logo (HTML), as on GitHub since 2026-12-07
     lines = [line.strip() for line in _read("README.md").splitlines() if line.strip()]
-    assert lines[0] == "# HyperFetch"
-    assert lines[1] == "**%s**" % utils.TAGLINE, "the line under the title is not the brand line"
+    titles = ("# HyperFetch", '<h1 align="center">HyperFetch</h1>')
+    at = next(i for i, line in enumerate(lines) if line in titles)
+    assert at <= 3, "something comes before the title other than its logo"
+    assert lines[at + 1] in ("**%s**" % utils.TAGLINE,
+                             '<p align="center"><b>%s</b></p>' % utils.TAGLINE), \
+        "the line under the title is not the brand line"
 
 
 def test_the_site_says_it_above_its_headline():

@@ -1,16 +1,44 @@
-# HyperFetch
+<p align="center">
+  <img src="docs/logo.png" width="104" alt="">
+</p>
 
-**Fetch everything. Download faster.**
+<h1 align="center">HyperFetch</h1>
 
-A fast, multi-connection download manager for Windows. It splits each file
-across many connections, grabs streaming video and torrents, and pairs with a
-browser extension that sends your downloads straight to the app.
+<p align="center"><b>Fetch everything. Download faster.</b></p>
 
-**Install on Windows 10/11:** `winget install HyperFetch.HyperFetch` · **Website:** https://tanumay-deb.github.io/HyperFetch/ · **Download:** [latest release](https://github.com/tanumay-deb/HyperFetch/releases/latest)
+<p align="center">
+  A fast, multi-connection download manager for Windows. It splits each file across
+  many connections, grabs streaming video and torrents, and pairs with a browser
+  extension that sends your downloads straight to the app.
+</p>
+
+<p align="center">
+  <a href="https://github.com/tanumay-deb/HyperFetch/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/tanumay-deb/HyperFetch?label=release&color=7c5cff"></a>
+  <a href="#install"><img alt="winget" src="https://img.shields.io/winget/v/HyperFetch.HyperFetch?label=winget&color=7c5cff"></a>
+  <a href="https://github.com/tanumay-deb/HyperFetch/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/tanumay-deb/HyperFetch/total?color=7c5cff"></a>
+  <a href="https://github.com/tanumay-deb/HyperFetch/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/tanumay-deb/HyperFetch/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/github/license/tanumay-deb/HyperFetch?color=7c5cff"></a>
+</p>
+
+<p align="center">
+  <a href="#install"><b>Install</b></a> ·
+  <a href="https://tanumay-deb.github.io/HyperFetch/"><b>Website</b></a> ·
+  <a href="#browser-extension"><b>Browser extension</b></a> ·
+  <a href="https://hyperfetch-dl.duckdns.org/"><b>Use it on the web</b></a>
+</p>
+
+**Install on Windows 10/11** — one line, nothing else needed first:
+
+```powershell
+winget install HyperFetch.HyperFetch
+```
 
 **Nothing to install:** [HyperFetch on the web](https://hyperfetch-dl.duckdns.org/) takes a link, a magnet or a torrent from any browser, a phone's included.
 
-![HyperFetch](assets/store/screenshot_1_main.png)
+<p align="center">
+  <img src="docs/screenshot.png" width="900"
+       alt="HyperFetch's window: two downloads running at 210 and 70 Mb/s with their progress and time left, one waiting, one paused and two finished, grouped by state, with categories in the sidebar.">
+</p>
 
 ## Features
 
