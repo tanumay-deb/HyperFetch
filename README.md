@@ -6,7 +6,7 @@ A fast, multi-connection download manager for Windows. It splits each file
 across many connections, grabs streaming video and torrents, and pairs with a
 browser extension that sends your downloads straight to the app.
 
-**Website:** https://tanumay-deb.github.io/HyperFetch/ · **Download:** [latest release](https://github.com/tanumay-deb/HyperFetch/releases/latest)
+**Install on Windows 10/11:** `winget install HyperFetch.HyperFetch` · **Website:** https://tanumay-deb.github.io/HyperFetch/ · **Download:** [latest release](https://github.com/tanumay-deb/HyperFetch/releases/latest)
 
 **Nothing to install:** [HyperFetch on the web](https://hyperfetch-dl.duckdns.org/) takes a link, a magnet or a torrent from any browser, a phone's included.
 
@@ -26,22 +26,43 @@ browser extension that sends your downloads straight to the app.
 
 ## Install
 
-**Windows (most people — no Python needed):** download **`HyperFetch-<version>-setup.exe`**
-from the [Releases](https://github.com/tanumay-deb/HyperFetch/releases) page and
-run it. The installer bundles its own Python runtime, `aria2c` and `ffmpeg`, so it
-works on a clean machine, and from then on the app updates itself
-(**Update to …** in the sidebar; Settings → General). (Unsigned, so Windows SmartScreen shows *"Windows protected your
-PC"* on first run → **More info → Run anyway**.) Prefer no install? Grab the
-`-portable.zip`, extract it, and run `HyperFetch.exe` inside the folder.
+You need nothing else first: no Python, no extra tools. Pick one:
 
-**Developers / other OS (needs Python 3.11+):**
+**1. winget (easiest)** — Windows 10 and 11 already have it. Open PowerShell or
+Command Prompt and run:
+
+```powershell
+winget install HyperFetch.HyperFetch
+```
+
+Later, `winget upgrade HyperFetch.HyperFetch` updates it (the app also updates
+itself: **Update to …** in the sidebar).
+
+**2. The installer** — download **`HyperFetch-<version>-setup.exe`** from the
+[latest release](https://github.com/tanumay-deb/HyperFetch/releases/latest) and
+run it. It is not signed yet, so Windows SmartScreen may say *"Windows protected
+your PC"* the first time → **More info → Run anyway**.
+
+**3. Portable (no install)** — download **`HyperFetch-<version>-portable.zip`**
+from the same page, extract it, and run `HyperFetch.exe` inside the folder.
+
+All three bring everything HyperFetch uses (its own Python runtime, `aria2c` for
+torrents and `ffmpeg` for video), so they work on a clean PC.
+
+### For developers (needs Python 3.11+ installed first)
+
+`pip` and `pipx` are Python's tools: they exist only once Python is installed, and
+they do not bring `aria2c` or `ffmpeg` (torrents and some video downloads need
+those on your `PATH`). If `pip` or `pipx` is *"not recognized"*, use winget above
+instead — or install Python 3.11+ from [python.org](https://www.python.org/downloads/)
+first, ticking **Add python.exe to PATH**.
 
 ```powershell
 pipx install git+https://github.com/tanumay-deb/HyperFetch.git
 hyperfetch
 ```
 
-(No `pipx`? `pip install git+https://github.com/tanumay-deb/HyperFetch.git`, then run `hyperfetch`.)
+(Python without `pipx`: `pip install git+https://github.com/tanumay-deb/HyperFetch.git`, then run `hyperfetch`.)
 
 The window opens and a local server starts at `http://127.0.0.1:21456`.
 
