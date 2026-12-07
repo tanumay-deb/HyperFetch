@@ -119,6 +119,15 @@
   .btn.ghost { background: var(--panel); border: 1px solid var(--line); color: var(--text) !important; }
   .btn:hover { filter: brightness(1.12); text-decoration: none; }
   .sub { font-size: 12.5px; color: var(--faint); font-family: var(--mono); }
+  /* winget is on every Windows 10/11: one line installs the whole app */
+  .winget { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0 12px;
+            font-size: 13.5px; color: var(--muted); }
+  .winget code { font-family: var(--mono); font-size: 13px; color: var(--text); background: var(--panel);
+                 border: 1px solid var(--line); border-radius: 8px; padding: 7px 11px; user-select: all; }
+  .winget button { font-family: var(--body); font-size: 12.5px; font-weight: 600; color: var(--text);
+                   background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+                   padding: 6px 12px; cursor: pointer; }
+  .winget button:hover { filter: brightness(1.2); }
 
   /* --------------------------------------------------------- sections */
   section { padding: 68px 0; border-top: 1px solid var(--line); margin-top: 60px; }
@@ -222,6 +231,8 @@
         Get the Chrome extension
       </a>
     </div>
+    <p class="winget">Or in a terminal: <code>winget install HyperFetch.HyperFetch</code>
+      <button type="button" id="copyWinget">Copy</button></p>
     <p class="sub"><a href="https://github.com/tanumay-deb/HyperFetch/releases/tag/v2.8.13">Version 2.8.13</a> · Windows 10/11 64-bit · installer or portable · free and open source</p>
   </header>
 
@@ -338,6 +349,30 @@
 </div>
 
 <script>
+// Copy the winget line. A page that cannot write the clipboard hides the button;
+// the command can still be selected (one click selects it all).
+(function () {
+  var b = document.getElementById("copyWinget");
+  if (!b) return;
+  if (!navigator.clipboard) { b.hidden = true; return; }
+  function say(text) {
+    b.textContent = text;
+    setTimeout(function () { b.textContent = "Copy"; }, 2000);
+  }
+  b.addEventListener("click", function () {
+    navigator.clipboard.writeText("winget install HyperFetch.HyperFetch").then(function () {
+      say("Copied");
+    }, function () {
+      // the browser refused: select the command so Ctrl+C takes it
+      var r = document.createRange();
+      r.selectNodeContents(b.previousElementSibling);
+      var sel = window.getSelection();
+      sel.removeAllRanges(); sel.addRange(r);
+      say("Press Ctrl+C");
+    });
+  });
+})();
+
 // The button above the fold goes to the visitor's own store. It is written for
 // Chrome; Firefox cannot install from there, and Edge has a listing of its own.
 (function () {

@@ -37,3 +37,12 @@ def test_the_site_names_the_version_that_is_out():
     v = utils.APP_VERSION
     assert ('href="https://github.com/tanumay-deb/HyperFetch/releases/tag/v%s">Version %s</a>'
             % (v, v)) in page
+
+
+def test_the_site_says_how_to_install_with_winget():
+    """winget is on every Windows 10/11 and installs the whole app; the site
+    did not mention it (2026-12-07)."""
+    with open(os.path.join(DOCS, "index.html"), encoding="utf-8") as f:
+        page = f.read()
+    assert "<code>winget install HyperFetch.HyperFetch</code>" in page
+    assert 'writeText("winget install HyperFetch.HyperFetch")' in page
