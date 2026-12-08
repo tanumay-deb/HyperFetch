@@ -309,6 +309,20 @@ def tree_size(path):
                for d, _, files in os.walk(path) for f in files)
 
 
+class MoveCancelled(Exception):
+    """"Cancel move": what was copied is gone, the source stays where it was."""
+
+
+def move_progress(task, base=0):
+    """A progress callback for move_with_progress: keeps task.move_done (the
+    card's "Moving… n%") and stops the copy once task.move_cancel is set."""
+    def tell(n):
+        if getattr(task, "move_cancel", False):
+            raise MoveCancelled("Move cancelled")
+        task.move_done = base + n
+    return tell
+
+
 def move_with_progress(src, dst, progress=lambda n: None, chunk=4 * 1024 * 1024):
     """Move a file or folder to `dst` (which must not exist), calling
     progress(bytes moved so far) as it goes. On one drive it is a rename. To
@@ -325,7 +339,10 @@ def move_with_progress(src, dst, progress=lambda n: None, chunk=4 * 1024 * 1024)
                 raise FileExistsError("%s is already in %s"
                                       % (os.path.basename(dst), os.path.dirname(dst) or "."))
             os.rename(src, dst)
-        progress(tree_size(dst))
+        try:
+            progress(tree_size(dst))
+        except MoveCancelled:
+            pass                        # a rename is done in one step: nothing to undo
         return
     except OSError as e:
         if getattr(e, "winerror", None) != 17 and e.errno != errno.EXDEV:

@@ -423,3 +423,70 @@ def test_a_partial_in_the_unfinished_downloads_folder_stays_there(window, tmp_pa
     assert t.save_path == str(window.dest / "big.bin")
     assert utils.temp_download_path(t) == partial and open(partial, "rb").read() == DATA
 
+
+
+# ---- Cancel move (2026-12-08) ----------------------------------------------------------
+# A copy to another drive can take minutes and could not be stopped.
+def test_a_cancelled_copy_leaves_nothing_behind_and_the_file_where_it_was(tmp_path, monkeypatch):
+    _other_drive(monkeypatch)
+    src = tmp_path / "film.mkv"
+    src.write_bytes(DATA)
+    t = types.SimpleNamespace(move_done=0)
+
+    def cancel_half_way(n):                 # the user presses Cancel move mid-copy
+        if n >= 1024 * 1024:
+            t.move_cancel = True
+        tell(n)
+
+    tell = utils.move_progress(t)
+    (tmp_path / "out").mkdir()
+    with pytest.raises(utils.MoveCancelled):
+        utils.move_with_progress(str(src), str(tmp_path / "out" / "film.mkv"),
+                                 cancel_half_way, chunk=1024 * 1024)
+    assert src.read_bytes() == DATA
+    assert os.listdir(tmp_path / "out") == [], "the part copied was left"
+
+
+def test_a_rename_is_not_undone_by_a_late_cancel(tmp_path):
+    src = tmp_path / "film.mkv"
+    src.write_bytes(b"x")
+    t = types.SimpleNamespace(move_done=0, move_cancel=True)
+    utils.move_with_progress(str(src), str(tmp_path / "moved.mkv"), utils.move_progress(t))
+    assert (tmp_path / "moved.mkv").exists() and not src.exists()
+
+
+def test_cancel_move_in_the_window(window, tmp_path, monkeypatch):
+    _other_drive(monkeypatch)
+    f = tmp_path / "film.mkv"
+    f.write_bytes(DATA)
+    t = _finished(T.DownloadTask("https://a.example/film.mkv", str(f)), f)
+    gate = threading.Event()
+    real = utils.move_with_progress
+
+    def held(src, dst, progress, **kw):     # half way, then the user cancels
+        progress(len(DATA) // 2)
+        gate.wait(10)
+        real(src, dst, progress, **kw)
+
+    monkeypatch.setattr(utils, "move_with_progress", held)
+    window._move_task_files(t)
+    end = time.monotonic() + 5
+    while not t.move_done and time.monotonic() < end:
+        time.sleep(0.01)
+    t.move_cancel = True                    # what "Cancel move" sets
+    gate.set()
+    end = time.monotonic() + 10
+    while not window._moves and time.monotonic() < end:
+        time.sleep(0.02)
+    window._finish_moves()
+    assert not t.moving and not t.move_cancel
+    assert t.save_path == str(f) and f.read_bytes() == DATA
+    assert os.listdir(window.dest) == []
+    assert window.toasts[-1][:2] == ("info", "Move cancelled")
+
+
+def test_the_card_menu_offers_cancel_while_it_moves():
+    import inspect
+    import gui2.app_actions as actions
+    src = inspect.getsource(actions.ActionsMixin._build_card_menu)
+    assert '"Cancel move"' in src and 'setattr(t, "move_cancel", True)' in src

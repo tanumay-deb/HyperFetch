@@ -294,8 +294,7 @@ class ActionsMixin:
                             os.remove(cur + ".aria2")
                         except FileNotFoundError:
                             pass
-                    utils.move_with_progress(
-                        cur, target, lambda n: setattr(t, "move_done", n))
+                    utils.move_with_progress(cur, target, utils.move_progress(t))
                     said = ""
                 except Exception as e:          # never leave it "Moving…"
                     said = str(e) or type(e).__name__
@@ -323,8 +322,7 @@ class ActionsMixin:
                     src = utils.existing_temp_path(t) or partial
                     t.move_total = utils.tree_size(src)
                     new_temp = utils.temp_path_for(t, dest_dir)
-                    utils.move_with_progress(
-                        src, new_temp, lambda n: setattr(t, "move_done", n))
+                    utils.move_with_progress(src, new_temp, utils.move_progress(t))
                     utils.drop_empty_temp_home(src)
                     t.temp_path = new_temp
                     said = ""
@@ -344,7 +342,10 @@ class ActionsMixin:
         while self._moves:
             t, target, dest_dir, said, resume = self._moves.popleft()
             t.moving = False
-            if said:
+            cancelled, t.move_cancel = bool(said and getattr(t, "move_cancel", False)), False
+            if cancelled:                   # the copy is gone; it is where it was
+                self._toasts.show("info", "Move cancelled", f"{t.filename} stays where it was")
+            elif said:
                 self._toasts.show("error", "Move failed", said)
             else:
                 self._moved(t, target, dest_dir)
@@ -589,7 +590,12 @@ class ActionsMixin:
         m.addSeparator()
         if not is_tor:                  # a torrent's files keep its names (_rename_task)
             m.addAction(ico("document"), "Rename", lambda: self._rename_task(t))
-        m.addAction(ico("folder"), "Move to…", lambda: self._move_task_files(t))
+        if getattr(t, "moving", False):
+            # a copy to another drive can take minutes; it stops at the next
+            # block, and what was copied is removed (utils.move_progress)
+            m.addAction(ico("close"), "Cancel move", lambda: setattr(t, "move_cancel", True))
+        else:
+            m.addAction(ico("folder"), "Move to…", lambda: self._move_task_files(t))
         if t.status in (T.PAUSED, T.ERROR, T.CANCELLED, T.COMPLETED) and not is_tor:
             m.addAction(ico("history"), "Restart", lambda: self._restart_task(t))
         if t.status == T.COMPLETED and not is_tor:

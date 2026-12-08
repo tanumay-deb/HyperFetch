@@ -1662,7 +1662,9 @@ def move_unfinished(task, dest_dir):
     task.move_done = 0
     os.makedirs(dest_dir, exist_ok=True)
     if has:
-        utils.move_with_progress(payload, dst, lambda n: setattr(task, "move_done", n))
+        # cancellable while the payload is copied; not once it is across, or
+        # its control file would stay behind without it
+        utils.move_with_progress(payload, dst, utils.move_progress(task))
     if os.path.isfile(ctl):
         done = task.move_done
         utils.move_with_progress(ctl, dst + ".aria2",
