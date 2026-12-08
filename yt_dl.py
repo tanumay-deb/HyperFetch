@@ -738,6 +738,41 @@ def discard_left(t, tries=10, wait=0.5):
                     time.sleep(wait)
 
 
+def move_left(t, dest_dir):
+    """Carry what yt-dlp left of a video not finished (_left: its .part,
+    .ytdl, the parts of a merge) into dest_dir under the names it has, so its
+    next run goes on from them there; they stayed behind, and it started
+    again from nothing (2026-12-08). All or nothing: a piece that fails, or
+    "Cancel move", takes the ones already across back. Nothing to carry when
+    it is written in the unfinished-downloads folder (task.unfinished_in) or
+    yt-dlp has not named it yet. Raises when its name is taken in dest_dir -
+    a file there, or another video's pieces."""
+    import utils
+    if getattr(t, "unfinished_in", "") or not getattr(t, "yt_named", False) or not t.save_path:
+        return
+    here = os.path.dirname(t.save_path) or "."
+    name = os.path.basename(t.save_path)
+    dst = os.path.join(dest_dir, name)
+    if os.path.exists(dst) or _left(dst):
+        raise FileExistsError("%s is already in %s" % (name, dest_dir))
+    pieces = _left(t.save_path)
+    t.move_total = sum(utils.tree_size(os.path.join(here, n)) for n in pieces)
+    t.move_done = 0
+    moved = []
+    try:
+        for n in pieces:
+            utils.move_with_progress(os.path.join(here, n), os.path.join(dest_dir, n),
+                                     utils.move_progress(t, base=t.move_done))
+            moved.append(n)
+    except BaseException:
+        for n in moved:
+            try:
+                utils.move_with_progress(os.path.join(dest_dir, n), os.path.join(here, n))
+            except OSError as e:
+                log.warning("could not take %s back: %s", n, e)
+        raise
+
+
 def _carry(old, new):
     """Rename what yt-dlp left of the video it named `old` (_left) to go with
     `new`, in the same folder. Never over a file that is there."""

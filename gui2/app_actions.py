@@ -259,6 +259,15 @@ class ActionsMixin:
             self.refresh()
             return
 
+        # a video that runs, or has pieces on disk to carry; one waiting with
+        # nothing written yet only changes its destination, below
+        if yt_dl.is_ytdlp_task(t) and t.status != T.COMPLETED and (
+                t.status == T.DOWNLOADING or getattr(t, "_worker_alive", False)
+                or (getattr(t, "yt_named", False) and not getattr(t, "unfinished_in", "")
+                    and yt_dl._left(t.save_path))):
+            self._move_video(t, dest_dir, os.path.join(dest_dir, name))
+            return
+
         # An unfinished plain download has nothing of its own at its save
         # path - its bytes are in a temp file - so what is there is another
         # download's, one of its name that finished first: it was moved, and
@@ -335,6 +344,33 @@ class ActionsMixin:
             return
         # nothing on disk yet (queued/paused HTTP): just retarget the destination
         self._moved(t, target, dest_dir)
+        self.refresh()
+
+    def _move_video(self, t, dest_dir, target):
+        """A video not finished: paused if it runs - its run fixes its folder
+        as it starts, and a move under it was undone as it ended - what yt-dlp
+        left of it carried along (yt_dl.move_left), then on again there."""
+        import threading
+        import time
+        running = t.status in (T.DOWNLOADING, T.QUEUED)
+        if running:
+            self.queue.pause_task(t)
+        t.moving, t.move_done, t.move_total = True, 0, 0
+
+        def move():
+            end = time.monotonic() + 60
+            while getattr(t, "_worker_alive", False) and time.monotonic() < end:
+                time.sleep(0.2)
+            try:
+                if getattr(t, "_worker_alive", False):
+                    raise RuntimeError("the video did not stop")
+                yt_dl.move_left(t, dest_dir)
+                said = ""
+            except Exception as e:
+                said = str(e) or type(e).__name__
+            self._moves.append((t, target, dest_dir, said, running))
+
+        threading.Thread(target=move, name="move", daemon=True).start()
         self.refresh()
 
     def _finish_moves(self):
