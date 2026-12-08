@@ -46,3 +46,14 @@ def test_the_site_says_how_to_install_with_winget():
         page = f.read()
     assert "<code>winget install HyperFetch.HyperFetch</code>" in page
     assert 'writeText("winget install HyperFetch.HyperFetch")' in page
+
+
+def test_the_site_shows_the_app():
+    """A screenshot of the window, as the README has (2026-12-07): the page
+    only drew a diagram of segments."""
+    import re
+    with open(os.path.join(DOCS, "index.html"), encoding="utf-8") as f:
+        page = f.read()
+    m = re.search(r'<img src="screenshot\.png"[^>]*alt="([^"]+)"', page)
+    assert m and len(m.group(1)) > 20, "no screenshot, or one with no words for it"
+    assert os.path.isfile(os.path.join(DOCS, "screenshot.png"))
