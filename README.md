@@ -178,6 +178,10 @@ cd chrome_ext/test && npm install && npm test   # extension tests
 MIT — see [LICENSE](LICENSE). Privacy policy: [PRIVACY.md](PRIVACY.md). Please
 download only content you have the right to.
 
+The builds carry two GPL programs, `aria2c` (torrents) and `ffmpeg` (video). Their
+source is attached to every release as `HyperFetch-<version>-gpl-source.zip`; for
+2.0.1 to 2.8.7 it is in the [GPL sources release](https://github.com/tanumay-deb/HyperFetch/releases/tag/gpl-sources).
+
 ## Code signing policy
 
 Free code signing provided by SignPath.io, certificate by SignPath Foundation.
