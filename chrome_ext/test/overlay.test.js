@@ -103,6 +103,11 @@ async function test(name, fn) {
     assert.strictEqual(parseInt(bt.style.left, 10), 300 - 24 - 6, 'not in the corner');
     assert.strictEqual(parseInt(bt.style.top, 10), 106);
     assert.ok(!box(bp).classList.contains('small'), 'the player lost its full button');
+    // a grid tile (YouTube's are about 400x225) is a thumbnail too (1.9.10)
+    const tile = mkVideo(win, { src: 'https://cdn.x/tile.mp4', w: 400, h: 225, top: 700, left: 100 });
+    win.document.body.append(tile);
+    await wait(300);
+    assert.ok(box(badges(win)[2]).classList.contains('small'), 'a 400x225 tile has the full button');
     // the same element made bigger (a preview opening up) gets the full one
     thumb.getBoundingClientRect = () => ({ top: 100, left: 100, right: 740, bottom: 460, width: 640, height: 360 });
     win.dispatchEvent(new win.Event('scroll'));

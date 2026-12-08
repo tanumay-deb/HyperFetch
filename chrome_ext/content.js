@@ -803,7 +803,9 @@ const IN_FRAME = window.self !== window.top;
 const MIN_W = IN_FRAME ? 400 : 120, MIN_H = IN_FRAME ? 225 : 68;
 // Under this a box (a thumbnail) gets a round arrow, not "Download": the full
 // button covered most of one, and a preview stopped when the pointer met it.
-const FULL_W = 360, FULL_H = 200;
+// 480x270 since 1.9.10: grid tiles run 300-420 px wide (YouTube's ~400x225),
+// and at 360x200 those still got the full button.
+const FULL_W = 480, FULL_H = 270;
 
 // The panel's hide drop hides every button in the tab: the worker passes it
 // on to the frames. A frame that loads later (another player) asks the page
