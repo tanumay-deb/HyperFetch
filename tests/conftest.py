@@ -99,6 +99,22 @@ def no_stray_workers():
     assert not left, f"download worker thread(s) left running: {left}"
 
 
+def pytest_configure(config):
+    """The suite runs aria2c from a copy of bin/aria2c.exe. A source-run app
+    reaps every aria2c started from bin/aria2c.exe that it does not track: one
+    started from this checkout during a run killed the suite's engines (two
+    failures, 2026-12-02). Done before collection: test modules read the path
+    at import (test_torrent_real_engine's EXE)."""
+    import shutil
+    import torrent
+    real = torrent.aria2c_path()
+    if sys.platform != "win32" or not real:
+        return
+    copy = os.path.join(tempfile.mkdtemp(prefix="hf-suite-aria2-"), "aria2c.exe")
+    shutil.copy2(real, copy)
+    torrent.aria2c_path = lambda: copy
+
+
 @pytest.fixture(autouse=True)
 def no_reaping(request, monkeypatch):
     """No test kills a real aria2c. _reap_others kills every aria2c started

@@ -29,3 +29,19 @@ def test_a_test_marked_real_reap_gets_the_real_one(monkeypatch):
     d.pid = 999
     d._reap_others()
     assert killed == [111, 222]
+
+
+def test_the_suite_runs_aria2c_from_a_copy_a_running_app_does_not_reap():
+    """The other way round: a source-run app reaps every aria2c started from
+    bin/aria2c.exe that it does not track, and took the suite's engines
+    (2026-12-02). The suite's own are started from a copy (conftest)."""
+    import os
+    import sys
+    import torrent
+    checkout = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "bin", "aria2c.exe")
+    if sys.platform != "win32" or not os.path.isfile(checkout):
+        pytest.skip("only Windows runs the checkout's aria2c.exe")
+    ours = torrent.aria2c_path()
+    assert os.path.isfile(ours)
+    assert os.path.normcase(os.path.abspath(ours)) != os.path.normcase(checkout)
