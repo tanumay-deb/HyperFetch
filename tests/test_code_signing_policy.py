@@ -1,10 +1,10 @@
-"""The code signing policy SignPath Foundation asks a project to publish.
+"""The README's "Code signing policy" section.
 
-An application for its free certificate was made on 2026-10-06. Its terms
-(https://signpath.org/terms) want, on the project's own pages, a section headed
-"Code signing policy" that carries their attribution line word for word, says
-who commits and who approves, and links the privacy policy. The section also
-says where things really stand: nothing is signed until they accept.
+SignPath Foundation's terms (https://signpath.org/terms) want a section of that
+name that says who commits and who approves and links the privacy policy, plus
+their attribution line once they sign. They turned the 2026-10-06 application
+down (not enough downloads yet, December 2026), so the section says nothing is
+signed and does not carry their line: it would claim signing that is not done.
 """
 import os
 import re
@@ -25,8 +25,9 @@ def _section():
     return m.group(1)
 
 
-def test_it_carries_their_line_word_for_word():
-    assert ATTRIBUTION in _section()
+def test_it_does_not_credit_signpath_while_they_sign_nothing():
+    """Put the line back (word for word) when SignPath accepts the project."""
+    assert ATTRIBUTION not in _section()
 
 
 def test_it_says_who_commits_and_who_approves():
@@ -41,8 +42,8 @@ def test_it_links_the_privacy_policy():
 
 
 def test_it_does_not_claim_a_signature_that_is_not_there_yet():
-    """Until SignPath accepts the project and a release is built with their
-    step, the files are not signed, and the page has to say so."""
+    """Until a release is built with a signing step, the files are not
+    signed, and the page has to say so."""
     assert re.search(r"not (yet )?signed", _section())
 
 

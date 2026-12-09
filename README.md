@@ -184,13 +184,15 @@ source is attached to every release as `HyperFetch-<version>-gpl-source.zip`; fo
 
 ## Code signing policy
 
-Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+HyperFetch's releases are not signed yet, so Windows SmartScreen may say
+"unknown publisher" the first time the installer runs.
 
-The application was made on 6 October 2026 and is waiting for an answer.
-Releases up to and including 2.8.13 are not signed; the first signed release
-will say so in its notes.
+SignPath Foundation, which signs open-source projects for free, turned down the
+application made on 6 October 2026: the project does not have enough downloads
+yet. It can apply again later. The first signed release will say so in its
+notes.
 
-- **What is signed:** `HyperFetch.exe` and the installer, built by GitHub
+- **What will be signed:** `HyperFetch.exe` and the installer, built by GitHub
   Actions from the tagged source in this repository
   ([`.github/workflows/release.yml`](.github/workflows/release.yml)). The
   bundled `aria2c` and `ffmpeg` are other projects' binaries and are not.

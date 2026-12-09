@@ -315,6 +315,9 @@ the package is matched by.
 ## The desktop app: a signed installer
 
 Not done. It needs a certificate, and the free one is by application.
+SignPath Foundation turned the 2026-10-06 application down in December 2026:
+not enough downloads yet. The README's "Code signing policy" says so and no
+longer carries their attribution line; put it back if they accept a new one.
 
 [SignPath Foundation](https://signpath.org/) signs open-source projects for
 nothing. Its terms, read 2026-10-06:
