@@ -99,7 +99,7 @@ def test_the_window_pauses_a_running_video_moves_it_and_starts_it_again(tmp_path
         _toasts=types.SimpleNamespace(show=lambda *a, **k: toasts.append(a)),
         queue=types.SimpleNamespace(pause_task=lambda x: (paused.append(x), setattr(x, "status", T.PAUSED)),
                                     resume_task=resumed.append))
-    for n in ("_move_task_files", "_move_video", "_finish_moves", "_moved"):
+    for n in ("_move_task_files", "_move_video", "_move_on_thread", "_finish_moves", "_moved"):
         setattr(win, n, (lambda m: lambda *a: getattr(actions.ActionsMixin, m)(win, *a))(n))
     win._move_task_files(t)
     assert paused == [t] and t.moving

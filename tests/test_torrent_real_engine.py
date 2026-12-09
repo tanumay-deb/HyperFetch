@@ -317,6 +317,7 @@ def test_a_seeding_torrent_is_moved_and_seeds_from_its_new_folder(pack, daemon, 
                                 refresh=lambda: None, _save_state=lambda: None,
                                 _toasts=types.SimpleNamespace(show=lambda *a, **k: toasts.append(a)))
     win._moved = lambda *a: ActionsMixin._moved(win, *a)
+    win._move_on_thread = lambda *a: ActionsMixin._move_on_thread(win, *a)
     monkeypatch.setattr(QtWidgets.QFileDialog, "getExistingDirectory",
                         staticmethod(lambda *a, **k: str(dest)))
     try:

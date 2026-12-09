@@ -18,6 +18,10 @@ import hls
 from gui.icons import themed_icon
 from gui2 import palette
 
+# How long Move to... waits for a download's worker to let go of its files
+# before it gives up (a video can be finishing its merge).
+MOVE_WAIT = 60
+
 
 class ActionsMixin:
     def _targets(self, t):
@@ -211,8 +215,6 @@ class ActionsMixin:
         so it is paused for the move, its bytes and control file go along
         (torrent.move_unfinished), and it goes on there if it was running.
         """
-        import threading
-        import time
         import utils
         from PySide6.QtWidgets import QFileDialog
 
@@ -240,23 +242,10 @@ class ActionsMixin:
             if running:
                 self.queue.pause_task(t)
             t.moving, t.move_done, t.move_total = True, 0, 0
-
-            def move_torrent():
-                end = time.monotonic() + 60       # its worker lets go of it first
-                while getattr(t, "_worker_alive", False) and time.monotonic() < end:
-                    time.sleep(0.2)
-                try:
-                    if getattr(t, "_worker_alive", False):
-                        raise RuntimeError("the torrent did not stop")
-                    _torrent.move_unfinished(t, dest_dir)
-                    said = ""
-                except Exception as e:
-                    said = str(e) or type(e).__name__
-                # save_path stays a stand-in until it finishes: just its folder
-                self._moves.append((t, os.path.join(dest_dir, name), dest_dir, said, running))
-
-            threading.Thread(target=move_torrent, name="move", daemon=True).start()
-            self.refresh()
+            # save_path stays a stand-in until it finishes: just its folder
+            self._move_on_thread(t, lambda: _torrent.move_unfinished(t, dest_dir),
+                                 os.path.join(dest_dir, name), dest_dir, running,
+                                 "the torrent did not stop")
             return
 
         # a video that runs, or has pieces on disk to carry; one waiting with
@@ -287,30 +276,20 @@ class ActionsMixin:
                 t.request_pause()
 
             def move():
-                try:
-                    if held:
-                        end = time.monotonic() + 60
-                        while getattr(t, "_worker_alive", False) and time.monotonic() < end:
-                            time.sleep(0.2)
-                        if getattr(t, "_worker_alive", False):
-                            raise RuntimeError("the torrent did not stop seeding")
-                        _torrent._let_go(t)     # closed and forgotten by aria2
-                        t.status = T.COMPLETED  # its run's pause said Paused
-                        # aria2 writes a control file as the seeding stops; it
-                        # stayed in the old folder. It seeds again after a
-                        # hash check, so it needs none.
-                        try:
-                            os.remove(cur + ".aria2")
-                        except FileNotFoundError:
-                            pass
-                    utils.move_with_progress(cur, target, utils.move_progress(t))
-                    said = ""
-                except Exception as e:          # never leave it "Moving…"
-                    said = str(e) or type(e).__name__
-                self._moves.append((t, target, dest_dir, said, "seed" if seeding else False))
+                if held:
+                    _torrent._let_go(t)         # closed and forgotten by aria2
+                    t.status = T.COMPLETED      # its run's pause said Paused
+                    # aria2 writes a control file as the seeding stops; it
+                    # stayed in the old folder. It seeds again after a hash
+                    # check, so it needs none.
+                    try:
+                        os.remove(cur + ".aria2")
+                    except FileNotFoundError:
+                        pass
+                utils.move_with_progress(cur, target, utils.move_progress(t))
 
-            threading.Thread(target=move, name="move", daemon=True).start()
-            self.refresh()
+            self._move_on_thread(t, move, target, dest_dir, "seed" if seeding else False,
+                                 "the torrent did not stop seeding")
             return
         # with an unfinished-downloads folder set the partial stays in it,
         # whatever the destination
@@ -322,25 +301,15 @@ class ActionsMixin:
             t.moving, t.move_done, t.move_total = True, 0, utils.tree_size(partial)
 
             def move_partial():
-                end = time.monotonic() + 60
-                while getattr(t, "_worker_alive", False) and time.monotonic() < end:
-                    time.sleep(0.2)
-                try:
-                    if getattr(t, "_worker_alive", False):
-                        raise RuntimeError("the download did not stop")
-                    src = utils.existing_temp_path(t) or partial
-                    t.move_total = utils.tree_size(src)
-                    new_temp = utils.temp_path_for(t, dest_dir)
-                    utils.move_with_progress(src, new_temp, utils.move_progress(t))
-                    utils.drop_empty_temp_home(src)
-                    t.temp_path = new_temp
-                    said = ""
-                except Exception as e:
-                    said = str(e) or type(e).__name__
-                self._moves.append((t, target, dest_dir, said, running))
+                src = utils.existing_temp_path(t) or partial
+                t.move_total = utils.tree_size(src)
+                new_temp = utils.temp_path_for(t, dest_dir)
+                utils.move_with_progress(src, new_temp, utils.move_progress(t))
+                utils.drop_empty_temp_home(src)
+                t.temp_path = new_temp
 
-            threading.Thread(target=move_partial, name="move", daemon=True).start()
-            self.refresh()
+            self._move_on_thread(t, move_partial, target, dest_dir, running,
+                                 "the download did not stop")
             return
         # nothing on disk yet (queued/paused HTTP): just retarget the destination
         self._moved(t, target, dest_dir)
@@ -350,27 +319,35 @@ class ActionsMixin:
         """A video not finished: paused if it runs - its run fixes its folder
         as it starts, and a move under it was undone as it ended - what yt-dlp
         left of it carried along (yt_dl.move_left), then on again there."""
-        import threading
-        import time
         running = t.status in (T.DOWNLOADING, T.QUEUED)
         if running:
             self.queue.pause_task(t)
         t.moving, t.move_done, t.move_total = True, 0, 0
+        self._move_on_thread(t, lambda: yt_dl.move_left(t, dest_dir), target, dest_dir,
+                             running, "the video did not stop")
 
-        def move():
-            end = time.monotonic() + 60
+    def _move_on_thread(self, t, work, target, dest_dir, resume, not_stopped):
+        """Every Move to... that touches files: on a thread, once the download's
+        worker has let go of them (up to MOVE_WAIT s - a video can be finishing
+        its merge), and the outcome handed to _finish_moves, which resumes it
+        (`resume`) wherever it is then. A worker still alive fails the move with
+        `not_stopped`; any error is said, and it never stays "Moving…"."""
+        import time
+
+        def run():
+            end = time.monotonic() + MOVE_WAIT
             while getattr(t, "_worker_alive", False) and time.monotonic() < end:
                 time.sleep(0.2)
             try:
                 if getattr(t, "_worker_alive", False):
-                    raise RuntimeError("the video did not stop")
-                yt_dl.move_left(t, dest_dir)
+                    raise RuntimeError(not_stopped)
+                work()
                 said = ""
             except Exception as e:
                 said = str(e) or type(e).__name__
-            self._moves.append((t, target, dest_dir, said, running))
+            self._moves.append((t, target, dest_dir, said, resume))
 
-        threading.Thread(target=move, name="move", daemon=True).start()
+        threading.Thread(target=run, name="move", daemon=True).start()
         self.refresh()
 
     def _finish_moves(self):

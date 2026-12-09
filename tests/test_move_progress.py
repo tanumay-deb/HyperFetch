@@ -170,7 +170,7 @@ def window(monkeypatch, tmp_path):
         _toasts=types.SimpleNamespace(show=lambda *a, **k: toasts.append(a)),
         queue=types.SimpleNamespace(pause_task=pause, resume_task=resume))
     win.resumed = resumed
-    for name in ("_move_task_files", "_finish_moves", "_moved"):
+    for name in ("_move_task_files", "_move_on_thread", "_finish_moves", "_moved"):
         setattr(win, name, (lambda n: lambda *a: getattr(actions.ActionsMixin, n)(win, *a))(name))
     win.toasts, win.dest = toasts, dest
     return win
