@@ -111,3 +111,34 @@ def test_the_window_pauses_a_running_video_moves_it_and_starts_it_again(tmp_path
     assert t.save_path == str(dest / "Talk.webm") and t.sort_base == ""
     assert "Talk.webm.part" in os.listdir(dest) and os.listdir(here) == ["Talk.fr.srt"]
     assert toasts[-1][1] == "Moved"
+
+
+def test_a_video_that_will_not_stop_is_not_moved_and_says_so(tmp_path, monkeypatch):
+    """Paused in the middle of yt-dlp's final merge, a video's worker can hold
+    on past the wait: the move fails, nothing is touched, and it goes on where
+    it was (review finding, 2026-12-09)."""
+    from collections import deque
+    import gui2.app_actions as actions
+    from PySide6.QtWidgets import QFileDialog
+    t, here, dest = _video(tmp_path)
+    t.status, t._worker_alive = T.DOWNLOADING, True          # a worker that never lets go
+    monkeypatch.setattr(actions, "MOVE_WAIT", 0.3)
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *a: str(dest))
+    resumed, toasts = [], []
+    win = types.SimpleNamespace(
+        save_dir=str(tmp_path), _moves=deque(), refresh=lambda: None, _save_state=lambda: None,
+        _toasts=types.SimpleNamespace(show=lambda *a, **k: toasts.append(a)),
+        queue=types.SimpleNamespace(pause_task=lambda x: setattr(x, "status", T.PAUSED),
+                                    resume_task=resumed.append))
+    for n in ("_move_task_files", "_move_video", "_move_on_thread", "_finish_moves", "_moved"):
+        setattr(win, n, (lambda m: lambda *a: getattr(actions.ActionsMixin, m)(win, *a))(n))
+    before = sorted(os.listdir(here))
+    win._move_task_files(t)
+    end = time.monotonic() + 10
+    while not win._moves and time.monotonic() < end:
+        time.sleep(0.02)
+    win._finish_moves()
+    assert toasts[-1][1] == "Move failed" and "did not stop" in toasts[-1][2]
+    assert sorted(os.listdir(here)) == before and os.listdir(dest) == []
+    assert t.save_path == str(here / "Talk.webm") and not t.moving
+    assert resumed == [t]
