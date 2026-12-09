@@ -780,15 +780,19 @@ class HlsDownloader:
                 # the whole file, again for every segment: refused, not saved
                 raise RuntimeError("the server sent the whole file, not the part of "
                                    "it the playlist names (HTTP %d)" % r.status_code)
-            m = re.fullmatch(r"bytes\s+(\d+)-(\d+)/(\d+|\*)",
-                             r.headers.get("Content-Range", "").strip(), re.I)
-            if (not m or int(m[1]) != at or not at <= int(m[2]) < start + length
-                    or (m[3] != "*" and int(m[2]) >= int(m[3]))):
-                raise RuntimeError("the server sent another part of the file than "
-                                   "the playlist names")
             got = r.content
-            if len(got) != int(m[2]) - at + 1:
-                raise RuntimeError("the segment size disagrees with its Content-Range")
+            said = r.headers.get("Content-Range", "").strip()
+            # A 206 that leaves Content-Range out (the standard asks for it)
+            # passes when it carries exactly the bytes asked for, as it did
+            # before the check; anything else must say which bytes it is.
+            if said or len(got) != start + length - at:
+                m = re.fullmatch(r"bytes\s+(\d+)-(\d+)/(\d+|\*)", said, re.I)
+                if (not m or int(m[1]) != at or not at <= int(m[2]) < start + length
+                        or (m[3] != "*" and int(m[2]) >= int(m[3]))):
+                    raise RuntimeError("the server sent another part of the file than "
+                                       "the playlist names")
+                if len(got) != int(m[2]) - at + 1:
+                    raise RuntimeError("the segment size disagrees with its Content-Range")
             utils.global_limiter.wait(len(got), stop)
             self.t._limiter.wait(len(got), stop)
             data.extend(got)

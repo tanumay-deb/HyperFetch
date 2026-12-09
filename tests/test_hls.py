@@ -385,7 +385,7 @@ def test_a_part_from_elsewhere_in_the_file_is_refused(hls_server, tmp_path):
     assert t.status == T.ERROR and "another part" in t.error, t.error
 
 
-@pytest.mark.parametrize("header", ["", "garbage", "bytes 4-5/12", "bytes 4-7/7"])
+@pytest.mark.parametrize("header", ["garbage", "bytes 4-5/12", "bytes 4-7/7"])
 def test_range_requires_matching_header_and_body(monkeypatch, header):
     from types import SimpleNamespace
     t = T.DownloadTask("https://example.test/list.m3u8", "movie.ts")
@@ -394,6 +394,24 @@ def test_range_requires_matching_header_and_body(monkeypatch, header):
     monkeypatch.setattr(hls, "_get", lambda *args, **kwargs: response)
     with pytest.raises(RuntimeError, match="another part|Content-Range"):
         engine._fetch_segment(t.url, 0, None, (4, 4))
+
+
+@pytest.mark.parametrize("body, ok", [(b"ABCD", True), (b"ABC", False), (b"ABCDE", False)])
+def test_a_range_answered_without_its_header_passes_only_whole(monkeypatch, body, ok):
+    """A server that answers a range with 206 and the bytes asked for but no
+    Content-Range failed every piece after the check came in; it passed
+    before. Exactly the bytes asked for pass; anything else still does not
+    (audit finding 3, 2026-12-09)."""
+    from types import SimpleNamespace
+    t = T.DownloadTask("https://example.test/list.m3u8", "movie.ts")
+    engine = hls.HlsDownloader(t)
+    response = SimpleNamespace(status_code=206, headers={}, content=body)
+    monkeypatch.setattr(hls, "_get", lambda *args, **kwargs: response)
+    if ok:
+        assert engine._fetch_segment(t.url, 0, None, (4, 4)) == body
+    else:
+        with pytest.raises(RuntimeError):
+            engine._fetch_segment(t.url, 0, None, (4, 4))
 
 
 def test_a_server_that_ignores_the_ranges_is_refused(hls_server, tmp_path):
