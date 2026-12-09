@@ -45,3 +45,6 @@ def test_the_suite_runs_aria2c_from_a_copy_a_running_app_does_not_reap():
     ours = torrent.aria2c_path()
     assert os.path.isfile(ours)
     assert os.path.normcase(os.path.abspath(ours)) != os.path.normcase(checkout)
+    # and from the same copy every run: Windows Firewall asked about each new
+    # folder, a pop-up per run (2026-12-09)
+    assert os.path.basename(os.path.dirname(ours)) == "hf-suite-aria2"

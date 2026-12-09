@@ -105,13 +105,22 @@ def pytest_configure(config):
     started from this checkout during a run killed the suite's engines (two
     failures, 2026-12-02). Done before collection: test modules read the path
     at import (test_torrent_real_engine's EXE)."""
+    import filecmp
     import shutil
     import torrent
     real = torrent.aria2c_path()
     if sys.platform != "win32" or not real:
         return
-    copy = os.path.join(tempfile.mkdtemp(prefix="hf-suite-aria2-"), "aria2c.exe")
-    shutil.copy2(real, copy)
+    # One place for every run: Windows Firewall asks about each new program
+    # path, and a new folder per run asked at every run (2026-12-09).
+    copy = os.path.join(tempfile.gettempdir(), "hf-suite-aria2", "aria2c.exe")
+    try:
+        if not (os.path.isfile(copy) and filecmp.cmp(real, copy, shallow=False)):
+            os.makedirs(os.path.dirname(copy), exist_ok=True)
+            shutil.copy2(real, copy)
+    except OSError:                  # a stopped run's engine still holds the old one
+        copy = os.path.join(tempfile.mkdtemp(prefix="hf-suite-aria2-"), "aria2c.exe")
+        shutil.copy2(real, copy)
     torrent.aria2c_path = lambda: copy
 
 
