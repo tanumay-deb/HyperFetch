@@ -20,6 +20,13 @@ def _read(*p):
     return open(os.path.join(ROOT, *p), encoding="utf-8").read()
 
 
+def test_ci_runs_the_page_check_where_jsdom_is():
+    """These page checks need jsdom, which only CI's extension job installs:
+    the test jobs skipped them (audit finding 1, 2026-12-09)."""
+    ci = _read(".github", "workflows", "ci.yml")
+    assert "node tests/web_menus.js chrome_ext/test ." in ci
+
+
 def test_the_menus_promise_nothing_they_do_not_do():
     page = _read("web", "index.html")
     assert 'role="menu"' not in page and 'aria-haspopup="true"' not in page
@@ -32,9 +39,11 @@ def test_the_menus_promise_nothing_they_do_not_do():
 @pytest.mark.skipif(not (shutil.which("node") and os.path.isdir(JSDOM)),
                     reason="needs node and chrome_ext/test's npm install")
 def test_focus_goes_in_and_comes_back_in_a_real_page():
-    out = subprocess.run(["node", os.path.join(ROOT, "tests", "web_menus.js"),
-                          os.path.join(ROOT, "chrome_ext", "test"), ROOT],
-                         capture_output=True, text=True, timeout=60).stdout
+    r = subprocess.run(["node", os.path.join(ROOT, "tests", "web_menus.js"),
+                        os.path.join(ROOT, "chrome_ext", "test"), ROOT],
+                       capture_output=True, text=True, timeout=60)
+    out = r.stdout
+    assert r.returncode == 0, r.stderr                      # it checks itself (CI runs it so)
     assert "sort open: menu shown true focus -> Added" in out
     assert "sort Esc: hidden true focus -> sortBtn" in out
     assert "card menu open: shown true focus -> Resume" in out

@@ -70,6 +70,10 @@ jobs:
         run: |
           npm install
           npm test
+      # the web page's keyboard and screen-reader checks need jsdom, which only
+      # this job installs: the test jobs' copies of them were skipped
+      - name: Web page behaviour (jsdom)
+        run: node tests/web_menus.js chrome_ext/test .
 
   package:
     name: build Windows app
