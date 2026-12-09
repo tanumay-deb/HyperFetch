@@ -241,3 +241,21 @@ def test_a_link_dragged_as_text_is_still_added():
         _add_download=lambda url, *a, **k: got.append(url))
     DownloadAppV2.dropEvent(win, types.SimpleNamespace(mimeData=lambda: md))
     assert got == ["https://example.test/f.zip"]
+
+
+def test_links_dropped_as_text_are_added_each():
+    """A selection of two links (from a chat or a page) comes as plain text,
+    one a line; it was added as one address with a line break in it, which
+    failed (audit finding 2, 2026-12-09)."""
+    _qapp()
+    from PySide6.QtCore import QMimeData
+    from gui2.app import DownloadAppV2
+    md = QMimeData()
+    md.setText("https://x.test/a.zip\r\nhttps://y.test/b.iso \n")
+    got = []
+    win = types.SimpleNamespace(
+        _drag_overlay=types.SimpleNamespace(hide=lambda: None),
+        _add_many=lambda urls, **k: got.extend(urls),
+        _add_download=lambda url, *a, **k: got.append(url))
+    DownloadAppV2.dropEvent(win, types.SimpleNamespace(mimeData=lambda: md))
+    assert got == ["https://x.test/a.zip", "https://y.test/b.iso"]

@@ -1921,7 +1921,9 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         # text only when nothing else came: Qt fills a file drop's text with
         # the files' addresses, which left out above came back as one link
         if not md.urls() and md.hasText():
-            urls = [md.text().strip()]
+            # a selection of several links, one a line, is several links: as
+            # one text it was a single address with a line break in it
+            urls = md.text().split()
         self._add_many(urls)
 
     # ------------------------------------------------------------- window events
