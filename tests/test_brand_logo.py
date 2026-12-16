@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MASTER = os.path.join(ROOT, "assets", "brand", "logo.svg")
 
 # every raster copy of the logo, and what it is for
-COPIES = ["assets/icon.png", "docs/logo.png"] + [
+COPIES = ["assets/icon.png", "docs/logo.png", "store/logo-300x300.png"] + [
     "%s_ext/icons/icon%d.png" % (browser, size)
     for browser in ("chrome", "edge", "firefox") for size in (16, 48, 128)]
 
