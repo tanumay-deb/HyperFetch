@@ -148,24 +148,19 @@ def test_msix_ps1_fails_on_ci_without_makeappx():
 
 def test_ci_packs_it_on_every_push():
     """makeappx checks the manifest against the schema: on every push, not
-    first on release day."""
-    import yaml
-    ci = yaml.safe_load(_read(".github", "workflows", "ci.yml"))
-    steps = [s.get("run", "") for s in ci["jobs"]["package"]["steps"]]
-    assert any(r.strip() == r".\packaging\msix.ps1" for r in steps)
+    first on release day. (Read as text: CI's test jobs have no PyYAML.)"""
+    ci = _read(".github", "workflows", "ci.yml")
+    package_job = ci.split("\n  package:", 1)[1]
+    assert "run: .\\packaging\\msix.ps1\n" in package_job
 
 
 def test_the_release_keeps_it_for_partner_center_and_does_not_publish_it():
-    import yaml
-    rel = yaml.safe_load(_read(".github", "workflows", "release.yml"))
-    steps = [s for job in rel["jobs"].values() for s in job["steps"]]
-    runs = [s.get("run", "") for s in steps]
-    assert any(r.strip() == r".\packaging\msix.ps1 -Version ${{ steps.ver.outputs.version }}"
-               for r in runs)
-    keep = [s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact")]
-    assert len(keep) == 1
-    assert keep[0]["with"]["name"] == "store-package-${{ steps.ver.outputs.version }}"
-    assert keep[0]["with"]["path"] == "dist/HyperFetch-*.msix"
-    assert keep[0]["with"]["if-no-files-found"] == "error"
-    attached = [s for s in steps if str(s.get("uses", "")).startswith("softprops/action-gh-release")]
-    assert ".msix" not in attached[0]["with"]["files"]   # unsigned: nobody could install it
+    rel = _read(".github", "workflows", "release.yml")
+    assert "run: .\\packaging\\msix.ps1 -Version ${{ steps.ver.outputs.version }}\n" in rel
+    assert rel.count("actions/upload-artifact") == 1
+    keep = rel.split("actions/upload-artifact", 1)[1].split("\n      - ", 1)[0]
+    assert "name: store-package-${{ steps.ver.outputs.version }}" in keep
+    assert "path: dist/HyperFetch-*.msix" in keep
+    assert "if-no-files-found: error" in keep
+    attached = rel.split("softprops/action-gh-release", 1)[1].split("\n      - ", 1)[0]
+    assert "files:" in attached and ".msix" not in attached   # unsigned: nobody could install it
