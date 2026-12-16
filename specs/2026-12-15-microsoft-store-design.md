@@ -1,6 +1,11 @@
 # HyperFetch in the Microsoft Store (MSIX) - design
 
 Asked 2026-12-15: "go for A", "use the same for TS-Converter app".
+Changed 2026-12-16 at the user's word, checked against Store Policies v7.20:
+provider blocks off in the Store copy, no service names or logos in the
+title / screenshots / search terms, Deno disclosed at the start of the
+description, and a Store privacy page without the update check and the
+uninstall survey.
 
 ## Why
 
@@ -53,6 +58,13 @@ ID 9P46DT0NLVWV) went this way and is live.
   path inside the package.
 - `uap3:FileTypeAssociation` / `uap3:Verb` take `MultiSelectModel`
   (`Player` = one start with all the files as arguments).
+- Store Policies v7.20 (effective 2026-10-22): 11.8, no functionality that
+  "encourages, facilitates or glamorizes illegal activity"; 10.1.1, metadata
+  must not mislead about the product's "relationship to other products";
+  10.1.3, search terms must not use other products' titles; 11.2, content and
+  metadata must be used as permitted by the rights holder; 10.2.4, a
+  dependency on non-integrated software is disclosed "at the beginning of the
+  description".
 
 ## Approaches
 
@@ -98,9 +110,19 @@ ID 9P46DT0NLVWV) went this way and is live.
    `store-package-<v>`, which is what gets uploaded to Partner Center.
 4. **App** - `utils.store_package()`: `GetCurrentPackageFullName` returns
    anything but 15700 (`APPMODEL_ERROR_NO_PACKAGE`); False off Windows;
-   asked once. When True: no automatic or manual update check, no "Update to
-   X" button, the Settings switch for update checks hidden, About says updates
-   come from the Microsoft Store. Nothing else in the app changes.
+   asked once. When True:
+   - No automatic or manual update check, no "Update to X" button, the
+     Settings switch for update checks hidden, About says updates come from
+     the Microsoft Store.
+   - "Get past provider blocks" is off and its Settings row is gone: it gets
+     around internet providers' site blocks, which a reviewer may fail under
+     policy 11.8. `doh.set_auto` is always given False in the Store copy, so
+     a `dns_auto: true` carried over from a GitHub install's settings.json is
+     ignored, and `unblock` (imported only from that branch,
+     `doh.py:128-136`) is never loaded. "DNS over HTTPS" (`dns_https`, off by
+     default) stays: it is the same choice Windows and browsers offer.
+   Nothing else in the app changes. Tests: each of these with
+   `store_package()` True and False.
 5. **Data** - nothing to write. A user moving from the GitHub install keeps
    their list, settings and pairing token: with no private copy yet, Windows
    opens the real files; later writes go to the private copy. The two copies
@@ -113,9 +135,28 @@ ID 9P46DT0NLVWV) went this way and is live.
    (1280x780, too small), a 300x300 logo, the privacy policy URL, and notes
    for certification (why runFullTrust, the 127.0.0.1 server the browser
    extension uses, bundled aria2c and FFmpeg with their GPL source at the
-   GitHub release of the same version, how to try it).
-7. **Privacy policy** - one line: the Store copy does not ask GitHub for
-   updates.
+   GitHub release of the same version, how to try it). Written new, not
+   copied from the extension sections above it, which name YouTube.
+   - No YouTube or other service's name or logo in the title, the
+     screenshots (demo downloads with plain file names, no site icons) or the
+     search terms (10.1.1, 10.1.3, 11.2).
+   - The description starts with the dependency (10.2.4), in words like:
+     "Some YouTube videos need Deno, a free program you install yourself;
+     HyperFetch tells you when one does." That sentence is the only place
+     the listing names YouTube.
+   - Nothing about getting past provider blocks (item 4).
+7. **Privacy policy** - the Store copy gets its own page,
+   `docs/privacy-store.html`, used as the listing's privacy URL. It is
+   `docs/privacy.html` with three differences:
+   - the GitHub update-check paragraph becomes one line: the Microsoft Store
+     copy does not ask GitHub for updates; the Store updates it;
+   - the "Send feedback" paragraph keeps the in-app link and drops "after a
+     normal uninstall, the uninstaller open..." (`privacy.html:252-254`): the
+     Store copy has no uninstall survey;
+   - the Cloudflare sentence about "Get past provider blocks" goes (item 4);
+     the "DNS over HTTPS" one stays.
+   A test keeps the two pages the same apart from those three places, so a
+   later change to one cannot miss the other.
 8. **First package** - from release 2.8.14 (the Store package of version N is
    the files of GitHub release N, whose gpl-source zip covers it). Before
    uploading, the unpacked package is registered on this PC (Developer Mode is
@@ -128,8 +169,9 @@ ID 9P46DT0NLVWV) went this way and is live.
 ## Lost in the Store copy
 
 Desktop shortcut (Start menu only; MSIX makes none), the survey after
-uninstalling (a package runs nothing at uninstall), and "Start with Windows"
-moves from the installer's checkbox to Windows' Startup apps.
+uninstalling (a package runs nothing at uninstall), "Get past provider
+blocks" (item 4), and "Start with Windows" moves from the installer's
+checkbox to Windows' Startup apps.
 
 ## Risks
 
