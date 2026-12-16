@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HyperFetch — Privacy Policy</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 48px 20px 90px;
+    background: radial-gradient(900px 600px at 30% 0%, #1d1738 0%, #12141c 55%, #0e1016 100%);
+    background-attachment: fixed;
+    color: #e6ebf3; font-family: 'Segoe UI', system-ui, sans-serif;
+    font-size: 15px; line-height: 1.65;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
+  .mark { width: 46px; height: 46px; display: block; flex: 0 0 auto; }
+  h1 { font-size: 27px; margin: 0; letter-spacing: -.02em; }
+  .sub { color: #7c889e; font-size: 13px; margin: 0 0 34px 60px; }
+  h2 {
+    font-size: 17px; margin: 36px 0 12px; padding-top: 22px;
+    border-top: 1px solid #262b38; letter-spacing: -.01em;
+  }
+  h2:first-of-type { border-top: 0; padding-top: 0; }
+  p { color: #aab4c8; margin: 0 0 13px; }
+  strong { color: #e6ebf3; font-weight: 600; }
+  ul { color: #aab4c8; padding-left: 20px; margin: 0 0 13px; }
+  li { margin-bottom: 8px; }
+  code {
+    font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    font-size: .89em; background: #1c2029; border: 1px solid #2a2f3b;
+    border-radius: 5px; padding: 1px 6px; color: #c9d3e6;
+  }
+  .lede {
+    background: #191c25; border: 1px solid #2f3446;
+    border-radius: 12px; padding: 20px 24px; margin: 0 0 30px;
+  }
+  .lede p { margin: 0; color: #cfd8e8; font-size: 15.5px; }
+  .box {
+    background: #171a22; border: 1px solid #262b38; border-radius: 12px;
+    padding: 16px 20px; margin: 0 0 13px;
+  }
+  .box p:last-child, .box ul:last-child { margin-bottom: 0; }
+  a { color: #9277ff; text-decoration: none; font-weight: 600; }
+  a:hover { text-decoration: underline; }
+  footer {
+    margin-top: 44px; padding-top: 22px; border-top: 1px solid #262b38;
+    color: #7c889e; font-size: 13px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <img class="mark" src="logo.png" alt="" width="46" height="46">
+    <h1>HyperFetch Privacy Policy</h1>
+  </header>
+  <p class="sub">Browser extension for Chrome, Edge and Firefox, and the desktop application from the Microsoft Store · Last updated 16 December 2026</p>
+
+  <div class="lede">
+    <p><strong>HyperFetch does not collect, transmit, or store your personal
+    data on any server we control.</strong> The extension hands what it
+    handles to one place only: the HyperFetch application running on your own
+    computer, at <code>127.0.0.1</code>. There is no HyperFetch account, no
+    analytics, no telemetry, and no remote service that receives anything
+    about you or what you download.</p>
+  </div>
+
+  <h2>What the extension handles, and why</h2>
+
+  <p>To hand a download to the desktop application, the extension passes it
+  the same information your browser would have used to fetch the file itself.
+  Without these, a download that requires a login would arrive as an error
+  page instead of the file you asked for.</p>
+
+  <div class="box">
+    <ul>
+      <li><strong>The download URL</strong>: the address of the file you
+      chose to download, and the address of the page you were on, so the
+      application can send a correct <code>Referer</code> to servers that
+      require one.</li>
+
+      <li><strong>Cookies for that specific address</strong>: read with
+      the browser's <code>cookies</code> permission, scoped to the URL being
+      downloaded and nothing else. This is what lets a file behind a login
+      download successfully. Cookies for sites you are not downloading from
+      are never read.</li>
+
+      <li><strong>Your browser's user-agent string</strong>: so the
+      application identifies itself to the server the same way your browser
+      did.</li>
+
+      <li><strong>Page content, only to spot media</strong>: a content
+      script runs on pages to detect video streams and show the
+      "Download with HyperFetch" badge. It reads the page to find media
+      links, and when you choose "Show all downloadable links", "Download all
+      images" or "Download all links in selection", the links on that page.
+      It does not read, store, or transmit anything else, and it sends
+      nothing anywhere until you click.</li>
+
+      <li><strong>Media responses, to offer a quality</strong>: the extension notes the address, type and size of video and audio responses
+      on the page. To list a stream's qualities it may fetch that playlist
+      from the same site, or ask the application to.</li>
+    </ul>
+  </div>
+
+  <p>All of it is sent to <code>http://127.0.0.1:21456</code> (port
+  <code>5000</code> for older versions of the application), a loopback
+  address, meaning your own machine. Loopback traffic never reaches your
+  network, your router, or the internet.</p>
+
+  <p><strong>On Firefox</strong>, the install prompt says the extension
+  shares browsing activity, website content and website activity. Mozilla
+  asks every extension to declare what it passes outside the browser, and
+  this is that hand-off to the application on your own computer. None of it
+  reaches us.</p>
+
+  <h2>What is stored, and where</h2>
+
+  <p>The extension keeps a small amount of state in the browser's local
+  extension storage on your device:</p>
+
+  <div class="box">
+    <ul>
+      <li>A <strong>pairing token</strong>: a random value shared with your
+      local application so that website JavaScript cannot send downloads to
+      it. On Firefox, until the application has allowed it, the four-digit
+      <strong>pairing code</strong> the application's question shows.</li>
+      <li>The <strong>local address</strong> the application was found on.</li>
+      <li>Your <strong>toggle settings</strong> from the popup, and the corner
+      you moved the download button to.</li>
+      <li>A short <strong>queue of pending downloads</strong> (address, file name and page), held only while the application is closed, for at most
+      an hour, and cleared once they are delivered. Cookies are never part of
+      it.</li>
+    </ul>
+  </div>
+
+  <p>This never leaves your device. Uninstalling the extension removes it.
+  Cookies passed to the application are used for the transfer and are not
+  written to disk by it.</p>
+
+  <h2>What we never do</h2>
+
+  <div class="box">
+    <ul>
+      <li>We do not <strong>sell or transfer</strong> your data to third
+      parties.</li>
+      <li>We do not use your data for any purpose <strong>unrelated to the
+      single function</strong> of the extension: sending a download to your
+      own computer.</li>
+      <li>We do not use your data to determine <strong>creditworthiness</strong>
+      or for lending purposes.</li>
+      <li>We do not run <strong>analytics, tracking, advertising, or
+      fingerprinting</strong> of any kind.</li>
+      <li>We do not operate a server that receives your browsing history,
+      your downloads, or anything else about you.</li>
+    </ul>
+  </div>
+
+  <h2>Why the permissions are what they are</h2>
+
+  <div class="box">
+    <ul>
+      <li><code>cookies</code>: to download files that require you to be
+      signed in.</li>
+      <li><code>downloads</code>: to hand downloads the browser starts to the
+      application, for the file types it lists (Settings → Browser → Auto
+      Capture Links), and to cancel the browser's copy once the application
+      has accepted it, so the file is not fetched twice. It is on unless you
+      switch it off in the popup.</li>
+      <li><code>webRequest</code>: to notice video stream manifests
+      (<code>.m3u8</code>) and media files that a browser cannot save on its
+      own.</li>
+      <li><code>contextMenus</code>: the right-click "Download with
+      HyperFetch" item.</li>
+      <li><code>storage</code>: the local settings described above.</li>
+      <li><code>&lt;all_urls&gt;</code>: because a download can start from any
+      site. The permission is broad; what is done with it is not.</li>
+    </ul>
+  </div>
+
+  <h2>The desktop application</h2>
+
+  <p>The application does its work on your computer. It keeps its data in
+  <code>%APPDATA%\HyperFetch\</code> (for the Microsoft Store copy, Windows
+  keeps it in a folder of its own and removes it when you uninstall the
+  application):</p>
+
+  <div class="box">
+    <ul>
+      <li>Your <strong>settings</strong>, the <strong>download list</strong> (with cookies and sign-in headers removed before it is saved) and a
+      <strong>history</strong> of finished downloads: name, address, size and
+      where each was saved.</li>
+      <li>The <strong>pairing token</strong>, the addresses of the
+      <strong>Firefox installs you allowed</strong> to pair (Settings → Browser
+      can forget them), and, only if you set up the web client, its
+      <strong>username and a scrypt hash of its password</strong>.</li>
+      <li>A <strong>log</strong> of warnings and errors (with Debug logging
+      switched on, more detail, download addresses included), and
+      <strong>crash reports</strong> (an error trace, version and platform, no download addresses), which stay on your computer unless you choose
+      to share them.</li>
+    </ul>
+  </div>
+
+  <p>It connects to:</p>
+
+  <div class="box">
+    <ul>
+      <li><strong>The sites you download from</strong>: the file's own
+      server, a video site and its streams, and, with checksum verification
+      switched on, a <code>.sha256</code> file beside the download. While a
+      video waits in the queue, the application reads its page once to learn
+      what it is called (Settings → Downloads → "Name videos while they
+      wait", on by default): the site sees your IP address and which video it
+      is, as it would once the download starts.</li>
+      <li>For <strong>torrents and magnet links</strong>, trackers and other peers. As with any torrent client, they see your IP address. The trackers
+      include a list of public trackers the application adds to every torrent
+      that is not marked private (a magnet link is only known to be private
+      once its details have arrived). While a
+      torrent waits in the queue, the application also asks its trackers now
+      and then how many seeders it has (Settings → Torrents → "Check seeders
+      of queued torrents", on by default): they see your IP address and which
+      torrent it is, as they would once it starts. The same is asked of
+      running and seeding torrents, for the swarm's size on their cards.
+      Once a day the application also fetches two public lists of working
+      trackers - from GitHub (<code>raw.githubusercontent.com</code>) and
+      <code>newtrackon.com</code> (Settings → Torrents → "Keep the public
+      tracker list up to date", on by default); those requests say nothing
+      about you or your downloads.</li>
+      <li><strong>Cloudflare's DNS</strong> (<code>cloudflare-dns.com</code>):
+      when your internet provider's DNS answers a site with a block page,
+      the application looks that one site's name up there ("Get past provider
+      blocks", on by default). With "DNS over HTTPS" switched on, every lookup
+      goes there.</li>
+      <li><strong>Your router</strong>, to open the torrent listening port
+      (UPnP, on by default, Settings → Torrents), and a
+      <strong>proxy</strong>, if you set one up.</li>
+    </ul>
+  </div>
+
+  <p>It does not ask GitHub for new versions: the Microsoft Store updates
+  it.</p>
+
+  <p>It listens on <code>127.0.0.1</code>, your own machine. Only if you
+  allow home-network access for the web client (Settings → Web Client) does
+  it also listen on your local network, behind the password you set. It
+  sends no telemetry and no usage data.</p>
+
+  <p><strong>Send feedback.</strong> The "Send feedback" link (in the status
+  bar, and in Settings → About) opens a short Google Form in your web browser, with the
+  application's version and your Windows version filled in. Nothing is sent
+  unless you submit the form. What you submit goes to Google Forms, which
+  Google's privacy policy covers, and is read by the developer; the form asks
+  for no email address and no sign-in.</p>
+
+  <h2>This website</h2>
+
+  <p>This site is hosted on GitHub Pages, and its home page loads fonts from
+  Google Fonts. Both see your IP address, as with any website. We run no
+  analytics on it.</p>
+
+  <h2>Children</h2>
+
+  <p>HyperFetch is a general-purpose download tool and is not directed at
+  children under 13. We do not knowingly collect information from anyone,
+  of any age, because we do not collect information at all.</p>
+
+  <h2>Changes to this policy</h2>
+
+  <p>If this policy changes, the revised version will be published at this
+  address with an updated date. Material changes to what the extension does
+  with your data will also appear in the extension's store listings.</p>
+
+  <h2>Contact</h2>
+
+  <p>Questions about this policy, or about what HyperFetch does, can be
+  raised at
+  <a href="https://github.com/tanumay-deb/HyperFetch/issues">github.com/tanumay-deb/HyperFetch/issues</a>
+  or sent to <a href="mailto:tanumaygoswami2001@gmail.com">tanumaygoswami2001@gmail.com</a>.</p>
+
+  <footer>
+    HyperFetch · <a href="https://tanumay-deb.github.io/HyperFetch/">Home</a>
+  </footer>
+
+</div>
+</body>
+</html>
