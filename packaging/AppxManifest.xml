@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Microsoft Store (MSIX) package manifest. packaging\msix.ps1 fills in the version.
+     Identity Name / Publisher and PublisherDisplayName are Partner Center's (the app's
+     Product identity page; case matters), and DisplayName is the reserved app name.
+     What installer.iss sets up is declared here instead: .torrent files and magnet:
+     links, a startup task (off until the user turns it on in Windows' Startup apps)
+     and a firewall rule for aria2c. specs/2026-12-15-microsoft-store-design.md -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:desktop2="http://schemas.microsoft.com/appx/manifest/desktop/windows10/2"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 desktop desktop2 rescap">
+
+  <Identity Name="Tanumaydeb.HyperFetch" Publisher="CN=BEE0E579-5392-4092-82C6-66339F2DB8BA"
+            Version="$VERSION$" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>HyperFetch</DisplayName>
+    <PublisherDisplayName>Tanumay_deb</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="HyperFetch" Executable="HyperFetch.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="HyperFetch"
+        Description="Download files faster, with torrents and streaming video in one list."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- several files at once: one start with all of them (main._open_targets) -->
+        <uap3:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="torrent" MultiSelectModel="Player" Parameters="&quot;%1&quot;">
+            <uap:DisplayName>Torrent file</uap:DisplayName>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.torrent</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap3:FileTypeAssociation>
+        </uap3:Extension>
+        <uap3:Extension Category="windows.protocol">
+          <uap3:Protocol Name="magnet" Parameters="&quot;%1&quot;">
+            <uap:DisplayName>Magnet link</uap:DisplayName>
+          </uap3:Protocol>
+        </uap3:Extension>
+        <desktop:Extension Category="windows.startupTask" Executable="HyperFetch.exe"
+                           EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="HyperFetchStartup" Enabled="false" DisplayName="HyperFetch" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Extensions>
+    <!-- other torrent users connect to aria2c; the peer port is a setting, and
+         Windows 11 calls most home Wi-Fi "Public", so every port and profile -->
+    <desktop2:Extension Category="windows.firewallRules">
+      <desktop2:FirewallRules Executable="_internal\bin\aria2c.exe">
+        <desktop2:Rule Direction="in" IPProtocol="TCP" Profile="all" />
+        <desktop2:Rule Direction="in" IPProtocol="UDP" Profile="all" />
+      </desktop2:FirewallRules>
+    </desktop2:Extension>
+  </Extensions>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>
