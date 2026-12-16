@@ -4,10 +4,11 @@ Asked 2026-12-15: "go for A", "use the same for TS-Converter app".
 Then "keep the product same dont mention YT in listing" (with the Product
 identity values, item 1). Changed 2026-12-16 at the user's word, checked
 against Store Policies v7.20:
-provider blocks off in the Store copy, no service names or logos in the
-title / screenshots / search terms, Deno disclosed at the start of the
-description, and a Store privacy page without the update check and the
-uninstall survey.
+no service names or logos in the title / screenshots / search terms, Deno
+disclosed at the start of the description, and a Store privacy page without
+the update check and the uninstall survey. "Get past provider blocks" was
+to be off in the Store copy; the user then chose "keep it like the GitHub
+copy" (2026-12-16): it stays, as on GitHub, and is not advertised.
 
 ## Why
 
@@ -117,15 +118,9 @@ ID 9P46DT0NLVWV) went this way and is live.
    - No automatic or manual update check, no "Update to X" button, the
      Settings switch for update checks hidden, About says updates come from
      the Microsoft Store.
-   - "Get past provider blocks" is off and its Settings row is gone: it gets
-     around internet providers' site blocks, which a reviewer may fail under
-     policy 11.8. `doh.set_auto` is always given False in the Store copy, so
-     a `dns_auto: true` carried over from a GitHub install's settings.json is
-     ignored, and `unblock` (imported only from that branch,
-     `doh.py:128-136`) is never loaded. "DNS over HTTPS" (`dns_https`, off by
-     default) stays: it is the same choice Windows and browsers offer.
-   Nothing else in the app changes. Tests: each of these with
-   `store_package()` True and False.
+   Nothing else in the app changes: "Get past provider blocks" stays on by
+   default, as on GitHub (the user's choice; see Risks). Tests: each of
+   these with `store_package()` True and False.
 5. **Data** - nothing to write. A user moving from the GitHub install keeps
    their list, settings and pairing token: with no private copy yet, Windows
    opens the real files; later writes go to the private copy. The two copies
@@ -147,18 +142,19 @@ ID 9P46DT0NLVWV) went this way and is live.
    - The description starts with the dependency (10.2.4), naming no site,
      in words like: "Some video sites need Deno, a free program you install
      yourself; HyperFetch tells you when one does."
-   - Nothing about getting past provider blocks (item 4).
+   - "Get past provider blocks" is not described in the listing (it stays in
+     the app).
 7. **Privacy policy** - the Store copy gets its own page,
    `docs/privacy-store.html`, used as the listing's privacy URL. It is
-   `docs/privacy.html` with three differences:
+   `docs/privacy.html` with two differences:
    - the GitHub update-check paragraph becomes one line: the Microsoft Store
      copy does not ask GitHub for updates; the Store updates it;
    - the "Send feedback" paragraph keeps the in-app link and drops "after a
      normal uninstall, the uninstaller open..." (`privacy.html:252-254`): the
      Store copy has no uninstall survey;
-   - the Cloudflare sentence about "Get past provider blocks" goes (item 4);
-     the "DNS over HTTPS" one stays.
-   A test keeps the two pages the same apart from those three places, so a
+   (The Cloudflare sentence about "Get past provider blocks" stays: the Store
+   copy does that too.)
+   A test keeps the two pages the same apart from those two places, so a
    later change to one cannot miss the other.
 8. **First package** - from release 2.8.14 (the Store package of version N is
    the files of GitHub release N, whose gpl-source zip covers it). Before
@@ -172,9 +168,8 @@ ID 9P46DT0NLVWV) went this way and is live.
 ## Lost in the Store copy
 
 Desktop shortcut (Start menu only; MSIX makes none), the survey after
-uninstalling (a package runs nothing at uninstall), "Get past provider
-blocks" (item 4), and "Start with Windows" moves from the installer's
-checkbox to Windows' Startup apps.
+uninstalling (a package runs nothing at uninstall), and "Start with
+Windows" moves from the installer's checkbox to Windows' Startup apps.
 
 ## Risks
 
@@ -182,6 +177,11 @@ checkbox to Windows' Startup apps.
   "used as permitted by the rights holder"), or to yt-dlp-ejs running
   YouTube's player script in the user's own Deno (10.2.2, dynamic code). We
   learn it at certification. TS-Converter does neither.
+- "Get past provider blocks" gets around providers' site blocks, which are
+  often court or government orders; a reviewer may fail it under 11.8. Kept
+  at the user's word (2026-12-16). If certification fails on it, the fix is
+  the one first designed: in the Store copy `doh.set_auto` always False
+  (a carried-over `dns_auto: true` ignored) and its Settings row hidden.
 - Steps 5 and 8 are read from documentation, not seen on this app yet.
 
 ## Left to the builder
