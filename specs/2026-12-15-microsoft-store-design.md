@@ -1,7 +1,9 @@
 # HyperFetch in the Microsoft Store (MSIX) - design
 
 Asked 2026-12-15: "go for A", "use the same for TS-Converter app".
-Changed 2026-12-16 at the user's word, checked against Store Policies v7.20:
+Then "keep the product same dont mention YT in listing" (with the Product
+identity values, item 1). Changed 2026-12-16 at the user's word, checked
+against Store Policies v7.20:
 provider blocks off in the Store copy, no service names or logos in the
 title / screenshots / search terms, Deno disclosed at the start of the
 description, and a Store privacy page without the update check and the
@@ -79,11 +81,12 @@ ID 9P46DT0NLVWV) went this way and is live.
 ## Design (TS-Converter's way, with HyperFetch's extras)
 
 1. **`packaging/AppxManifest.xml`** - TS-Converter's manifest plus:
-   - Identity Name from Partner Center once "HyperFetch" is reserved
-     (TS-Converter's is `Tanumaydeb.TS-Converter`, so likely
-     `Tanumaydeb.HyperFetch` - to be read, not guessed);
-     Publisher `CN=BEE0E579-5392-4092-82C6-66339F2DB8BA`, PublisherDisplayName
-     `tanumay_deb`, DisplayName `HyperFetch`; version `$VERSION$`.
+   - From Partner Center's Product identity page (2026-12-16, case
+     matters): Identity Name `Tanumaydeb.HyperFetch`, Publisher
+     `CN=BEE0E579-5392-4092-82C6-66339F2DB8BA`, PublisherDisplayName
+     `Tanumay_deb`; DisplayName `HyperFetch` (the reserved name); version
+     `$VERSION$`. Package family name `Tanumaydeb.HyperFetch_59v06et4kdrhc`,
+     Store ID `9N29FKJ3SP6S`.
    - `Application Id="HyperFetch" Executable="HyperFetch.exe"`,
      `Windows.FullTrustApplication`.
    - `.torrent`: `uap3:FileTypeAssociation` with an Open verb,
@@ -137,13 +140,13 @@ ID 9P46DT0NLVWV) went this way and is live.
    extension uses, bundled aria2c and FFmpeg with their GPL source at the
    GitHub release of the same version, how to try it). Written new, not
    copied from the extension sections above it, which name YouTube.
-   - No YouTube or other service's name or logo in the title, the
-     screenshots (demo downloads with plain file names, no site icons) or the
-     search terms (10.1.1, 10.1.3, 11.2).
-   - The description starts with the dependency (10.2.4), in words like:
-     "Some YouTube videos need Deno, a free program you install yourself;
-     HyperFetch tells you when one does." That sentence is the only place
-     the listing names YouTube.
+   - YouTube is not named anywhere in the listing or the notes for
+     certification (the user, 2026-12-16), and no other service's name or
+     logo is in the title, the screenshots (demo downloads with plain file
+     names, no site icons) or the search terms (10.1.1, 10.1.3, 11.2).
+   - The description starts with the dependency (10.2.4), naming no site,
+     in words like: "Some video sites need Deno, a free program you install
+     yourself; HyperFetch tells you when one does."
    - Nothing about getting past provider blocks (item 4).
 7. **Privacy policy** - the Store copy gets its own page,
    `docs/privacy-store.html`, used as the listing's privacy URL. It is
