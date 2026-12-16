@@ -2020,7 +2020,7 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         QApplication.quit()
 
 
-def run_v2(open_target=None):
+def run_v2(open_targets=()):
     import sys
     app = QApplication.instance() or QApplication(sys.argv)
     from PySide6.QtGui import QFont
@@ -2031,7 +2031,7 @@ def run_v2(open_target=None):
     gc_guard.keep_on_gui_thread(win)
     # launch behavior (Settings -> General -> On application launch)
     launch = win._extras.get("launch", "Show main window")
-    if open_target:
+    if open_targets:
         # a file open always surfaces the window: honouring "Start in tray"
         # here would make the app appear to vanish
         win.show(); win.raise_(); win.activateWindow()
@@ -2041,9 +2041,10 @@ def run_v2(open_target=None):
         win.showMinimized()
     else:
         win.show()
-    # a .torrent / magnet: passed on the command line -> open the Add dialog for it
-    if open_target:
-        win._open_at_start(open_target)
+    # .torrent files / magnet: links passed on the command line: added as
+    # those handed over later are (one: New Download; several: together)
+    for t in open_targets:
+        win._open_at_start(t)
     return app.exec()
 
 

@@ -10,14 +10,12 @@ import crash_reporter
 from gui.theme import APP_VERSION
 
 
-def _open_target(argv):
-    """A .torrent path or magnet: link passed by Windows (file association)."""
-    for a in argv[1:]:
-        if a.startswith("-"):
-            continue
-        if a.lower().startswith("magnet:") or a.lower().endswith(".torrent"):
-            return a
-    return None
+def _open_targets(argv):
+    """The .torrent paths and magnet: links passed by Windows (file
+    association). Every one: the Store package opens several files with one
+    start, all of them as arguments (MultiSelectModel Player)."""
+    return [a for a in argv[1:] if not a.startswith("-")
+            and (a.lower().startswith("magnet:") or a.lower().endswith(".torrent"))]
 
 
 def _post_running(path, payload):
@@ -151,8 +149,9 @@ def main():
 
     # Windows opened us with a .torrent / magnet: — hand it to a running instance
     # if there is one; otherwise launch and add it after startup.
-    target = _open_target(sys.argv)
-    if target and _handoff(target):
+    given = _open_targets(sys.argv)
+    targets = [t for t in given if not _handoff(t)]     # what a running app did not take
+    if given and not targets:
         return 0
 
     # A second instance must NEVER be created while one is already running: the
@@ -170,25 +169,26 @@ def main():
     # either way — a duplicate window is what corrupts the shared state.
     if not _claim_single_instance():
         _focus_running()
-        if target:
-            _hand_over_soon(target)
+        ok = True
+        for t in targets:                   # waiting once is enough
+            ok = _hand_over_soon(t) if ok else _handoff(t)
         return 0
     # An instance that is still answering wins too: a duplicate window is
     # worse than anything, because the two overwrite each other's
     # downloads.json.
     if _focus_running():
-        if target:
-            # the earlier handoff failed but the instance is demonstrably alive
-            # (it just answered /focus), so retry rather than silently dropping
-            # the file the user double-clicked
-            _handoff(target)
+        # the earlier handoff failed but the instance is demonstrably alive
+        # (it just answered /focus), so retry rather than silently dropping
+        # the files the user double-clicked
+        for t in targets:
+            _handoff(t)
         return 0
 
     # install BEFORE the GUI so a Qt construction crash is captured too
     crash_reporter.install(APP_VERSION)
 
     from gui2.app import run_v2
-    return run_v2(open_target=target)
+    return run_v2(open_targets=targets)
 
 
 if __name__ == "__main__":

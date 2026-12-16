@@ -205,7 +205,7 @@ def test_the_file_the_app_starts_with_joins_the_rest():
     win._opened_at -= 60
     DownloadAppV2._drain_pending(win)
     assert asked == [] and got == [["C:/t/%02d.torrent" % i for i in range(20)]]
-    assert "_open_at_start(open_target)" in inspect.getsource(app_mod.run_v2)
+    assert "win._open_at_start(t)" in inspect.getsource(app_mod.run_v2)
 
 
 def test_a_drop_of_only_other_files_adds_nothing():
@@ -259,3 +259,25 @@ def test_links_dropped_as_text_are_added_each():
         _add_download=lambda url, *a, **k: got.append(url))
     DownloadAppV2.dropEvent(win, types.SimpleNamespace(mimeData=lambda: md))
     assert got == ["https://x.test/a.zip", "https://y.test/b.iso"]
+
+
+def test_every_file_on_the_command_line_is_a_target():
+    """The Store package opens several .torrent files with ONE start, all of
+    them as arguments (MultiSelectModel Player); only the first was taken."""
+    import main
+    argv = ["HyperFetch.exe", "-v", "C:/t/a.torrent", "magnet:?xt=urn:btih:1&dn=x y",
+            "C:/t/b.TORRENT", "C:/t/c.txt"]
+    assert main._open_targets(argv) == ["C:/t/a.torrent", "magnet:?xt=urn:btih:1&dn=x y",
+                                        "C:/t/b.TORRENT"]
+    assert main._open_targets(["HyperFetch.exe"]) == []
+
+
+def test_a_running_app_is_handed_every_file(monkeypatch):
+    import sys
+    import main
+    handed = []
+    monkeypatch.setattr(main, "_handoff", lambda t: handed.append(t) or True)
+    monkeypatch.setattr(sys, "argv", ["HyperFetch.exe", "C:/t/a.torrent", "C:/t/b.torrent",
+                                      "magnet:?xt=urn:btih:2"])
+    assert main.main() == 0
+    assert handed == ["C:/t/a.torrent", "C:/t/b.torrent", "magnet:?xt=urn:btih:2"]
