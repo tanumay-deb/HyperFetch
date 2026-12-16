@@ -18,6 +18,7 @@ from collections import deque
 
 import task as T
 import updater
+import utils
 from gui.theme import APP_VERSION
 
 log = logging.getLogger("hyperfetch.gui")
@@ -46,6 +47,8 @@ class UpdateMixin:
 
     # ---- finding out -----------------------------------------------------------
     def _update_due(self, now):
+        if utils.store_package():               # the Store updates the Store copy
+            return False
         if not self._extras.get("auto_update_check", True):
             return False
         if not self._update_looked_at:

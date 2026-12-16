@@ -705,6 +705,28 @@ EXTENSION_STORES = {
 }
 
 
+_STORE = None          # store_package()'s answer; None until it is asked
+
+
+def store_package():
+    """Running as the Microsoft Store (MSIX) package: the Store updates it, so
+    it never looks for or fetches an update itself (specs/2026-12-15-microsoft-
+    store-design.md). GetCurrentPackageFullName answers 15700
+    (APPMODEL_ERROR_NO_PACKAGE) for a process that has no package."""
+    global _STORE
+    if _STORE is None:
+        _STORE = False
+        if sys.platform == "win32":
+            try:
+                import ctypes
+                n = ctypes.c_uint32(0)
+                _STORE = ctypes.windll.kernel32.GetCurrentPackageFullName(
+                    ctypes.byref(n), None) != 15700
+            except (AttributeError, OSError):
+                pass
+    return _STORE
+
+
 def app_data_dir():
     """Per-user folder for settings + persisted download state."""
     base = os.environ.get("APPDATA") or os.path.expanduser("~")

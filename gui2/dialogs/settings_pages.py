@@ -199,10 +199,11 @@ class PageBuilderMixin:
         v.addWidget(f)
         f2, g2 = self._card()
         self.auto_update = self._toggle(ex.get("auto_update_check", True))
-        self._row(g2, "Check for updates automatically",
-                  "Asks GitHub for the newest version when HyperFetch starts and "
-                  "once a day. Off means only when you press Check for Updates.",
-                  self.auto_update)
+        if not utils.store_package():           # the Store updates the Store copy
+            self._row(g2, "Check for updates automatically",
+                      "Asks GitHub for the newest version when HyperFetch starts and "
+                      "once a day. Off means only when you press Check for Updates.",
+                      self.auto_update)
         self.launch = self._combo(["Show main window", "Start minimized", "Start in tray"], ex.get("launch"))
         self._row(g2, "On application launch", "What happens when HyperFetch starts", self.launch)
         self.min_tray = self._toggle(ex.get("minimize_tray", True))
@@ -765,11 +766,15 @@ class PageBuilderMixin:
         desc = QLabel(utils.TAGLINE); desc.setStyleSheet(f"color:{COLORS['muted']};background:transparent;")
         g.addWidget(title); g.addWidget(desc)
         brow = QHBoxLayout()
-        upd = QPushButton("Check for Updates"); upd.clicked.connect(self._check_updates)
+        store = utils.store_package()           # the Store updates the Store copy
+        if not store:
+            upd = QPushButton("Check for Updates"); upd.clicked.connect(self._check_updates)
+            brow.addWidget(upd)
         crash = QPushButton("Open Crash Folder"); crash.clicked.connect(self._open_crashes)
-        brow.addWidget(upd); brow.addWidget(crash); brow.addStretch()
+        brow.addWidget(crash); brow.addStretch()
         g.addLayout(brow)
-        self.upd_lbl = QLabel(""); self.upd_lbl.setStyleSheet(f"color:{COLORS['muted']};background:transparent;")
+        self.upd_lbl = QLabel("Updates come from the Microsoft Store." if store else "")
+        self.upd_lbl.setStyleSheet(f"color:{COLORS['muted']};background:transparent;")
         g.addWidget(self.upd_lbl)
         self._update_url = ""
         self.upd_btn = QPushButton("Download update"); self.upd_btn.setObjectName("primary")
