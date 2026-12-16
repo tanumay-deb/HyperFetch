@@ -65,6 +65,19 @@ jobs:
         shell: pwsh
         run: Compress-Archive -Path dist\HyperFetch\* -DestinationPath "dist\HyperFetch-${{ steps.ver.outputs.version }}-portable.zip"
 
+      # The Microsoft Store package of the same files: unsigned (the Store signs
+      # it), kept as this run's artifact for Partner Center and never attached
+      # to the release - nobody could install it from there
+      - name: Build the Microsoft Store package
+        shell: pwsh
+        run: .\packaging\msix.ps1 -Version ${{ steps.ver.outputs.version }}
+      - name: Keep the Store package for Partner Center
+        uses: actions/upload-artifact@v4
+        with:
+          name: store-package-${{ steps.ver.outputs.version }}
+          path: dist/HyperFetch-*.msix
+          if-no-files-found: error
+
       # The source of aria2 and FFmpeg as this build ships them, on the page
       # the installer comes from (licenses/THIRD-PARTY-NOTICES.txt says so)
       - name: Gather the source of the GPL programs it ships
