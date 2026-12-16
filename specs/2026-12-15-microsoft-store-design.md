@@ -126,11 +126,14 @@ ID 9P46DT0NLVWV) went this way and is live.
    opens the real files; later writes go to the private copy. The two copies
    cannot run at once: the single-instance mutex is a kernel object, which a
    full-trust package does not isolate (to be checked in step 8).
-6. **Listing** - a "Microsoft Store (desktop app)" section in
-   `STORE_LISTING.md` in TS-Converter's format: name, category (Utilities &
-   tools), short description, description, features, search terms, three
-   1366x768 screenshots rendered off screen like `docs/screenshot.png`
-   (1280x780, too small), a 300x300 logo, the privacy policy URL, and notes
+6. **Listing** - `store/listing.md` in TS-Converter's format (its own file,
+   not a section of `STORE_LISTING.md`, so the extension listings' YouTube
+   lines are never near it): name, category (Utilities & tools), short
+   description, description, features, search terms, three 1920x1080
+   screenshots made by `store/make_screenshots.py` (the real window off
+   screen, a made-up list, own app-data and temp folders, no server;
+   `docs/screenshot.png` is 1280x780, too small), a 300x300 logo
+   (`store/logo-300x300.png`, in `tests/test_brand_logo.py`), the privacy policy URL, and notes
    for certification (why runFullTrust, the 127.0.0.1 server the browser
    extension uses, bundled aria2c and FFmpeg with their GPL source at the
    GitHub release of the same version, how to try it). Written new, not
@@ -146,15 +149,19 @@ ID 9P46DT0NLVWV) went this way and is live.
      the app).
 7. **Privacy policy** - the Store copy gets its own page,
    `docs/privacy-store.html`, used as the listing's privacy URL. It is
-   `docs/privacy.html` with two differences:
+   `docs/privacy.html` with these differences (`tests/test_store_privacy.py`
+   holds them and rebuilds the page):
    - the GitHub update-check paragraph becomes one line: the Microsoft Store
      copy does not ask GitHub for updates; the Store updates it;
    - the "Send feedback" paragraph keeps the in-app link and drops "after a
      normal uninstall, the uninstaller open..." (`privacy.html:252-254`): the
      Store copy has no uninstall survey;
+   - where its data is kept: Windows keeps the Store copy's in a folder of
+     its own and removes it on uninstall;
+   - the subtitle names the Microsoft Store copy and its own date.
    (The Cloudflare sentence about "Get past provider blocks" stays: the Store
    copy does that too.)
-   A test keeps the two pages the same apart from those two places, so a
+   A test keeps the two pages the same apart from those places, so a
    later change to one cannot miss the other.
 8. **First package** - from release 2.8.14 (the Store package of version N is
    the files of GitHub release N, whose gpl-source zip covers it). Before
