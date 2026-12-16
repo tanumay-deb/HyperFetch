@@ -165,6 +165,27 @@ ID 9P46DT0NLVWV) went this way and is live.
    to the first. It reads the real download list, so it runs only with the
    user's word and their own copy closed.
 
+## Each later release
+
+1. As now: `utils.APP_VERSION`, `notes/<v>.md`, the site's version line, tag,
+   draft release with `--notes-file`; the workflow builds, scans, publishes.
+2. The same run keeps `store-package-<v>` (`HyperFetch-<v>.msix`, unsigned).
+   `gh run download` puts it in a folder the user can open.
+3. The user, in Partner Center: HyperFetch -> Update -> Packages: upload the
+   `.msix`; Store listing: paste `notes/<v>.md` into "What's new in this
+   version"; Submit. Certification takes up to about three working days.
+4. Once it is live the Store updates Store users by itself; the What's new
+   window shows the notes as for GitHub users. A Store version number must be
+   higher than the last one sent, so a withdrawn release (like 2.8.2) still
+   uses up its number.
+5. As now, at the user's word: the winget pull request (it stays on the
+   GitHub installer) and HyperFetch-Server's pin, rebuild and deploy.
+   CLAUDE.md's after-release reminder gains the Store upload.
+
+Not designed: sending the package from the workflow (Microsoft's Store
+Developer CLI can, with Partner Center API credentials as repository
+secrets). Worth it only if step 3 by hand becomes a chore.
+
 ## Lost in the Store copy
 
 Desktop shortcut (Start menu only; MSIX makes none), the survey after
