@@ -106,6 +106,15 @@ Today `_build_segments` cuts the file into fixed parts and each thread
 - The number of threads stays what it was; ranged downloads only; extra links
   and lines take new parts as they take any (`_source_for`, `_take_line`).
 - My calls: 1 MiB / 2 s; half of what is left (repeated splits rebalance).
+  Changed while building (2026-12-17): MIN_SPLIT 512 KiB (each side keeps
+  at least that; a part under 1 MiB left is not split) and the cut is weighted
+  by speed - the thread offers what its last part ran at, and the cut is where
+  both would finish together (half when unknown). With 1 MiB and halves, a
+  part at a quarter speed got under 2 MiB left after one split and could not
+  be split again: 16 MiB took 10.1 s against the old 16 (best ~5); now 6.7.
+  On the 32 MiB / 8 connections case: 16.2 s before, 6.7 s now; all equal,
+  4.2 then, 4.4 now. Top speed 744 -> ~620 MiB/s: part A's forced write of
+  the whole file at the end.
 
 ### D. A server's connection limit is remembered (idea 3)
 

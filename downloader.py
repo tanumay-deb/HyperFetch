@@ -171,6 +171,12 @@ FLUSH_EVERY = 3.0
 # come back, and the longest wait between tries (2 s, doubling up to this)
 NET_WAIT = 30 * 60
 NET_RETRY_MAX = 60.0
+# a thread whose part is done takes a share of the part with the most time
+# left (Downloader._steal) - not of one with under MIN_SPLIT_SECONDS left; each
+# side keeps at least MIN_SPLIT, so the cut is never closer than that to where
+# the part has got (eight 64 KB chunks)
+MIN_SPLIT = 512 * 1024
+MIN_SPLIT_SECONDS = 2.0
 _NET_DOWN_ERRNOS = {errno.ENETUNREACH, errno.EHOSTUNREACH, errno.ENETDOWN,
                     10050, 10051, 10065}     # WSAENETDOWN / ENETUNREACH / EHOSTUNREACH
 
@@ -431,6 +437,12 @@ class Downloader:
         self._line_dead = set()
         self._line_ended = {}           # line -> when the last of its streams ended
         self._net_since = None          # when the internet went (monotonic), while it is gone
+        # parts streaming now (by index), their speeds, and the lock a split
+        # is made under (_steal)
+        self._live_parts = set()
+        self._rates = {}
+        self._rate_seen = {}
+        self._split_lock = threading.Lock()
         # one keep-alive session for this download's probe + all segment threads.
         # Auto mode (num_segments==0) can fan out to 32 segments, so size for that.
         self._session = _make_session(max(8, self.num_segments or 32))
@@ -1017,6 +1029,7 @@ class Downloader:
                     if line is not None:
                         self._line_fails[line] = 0
                     self._streams(+1, src, line)
+                    self._live_parts.add(seg.index)
                     try:
                         self._grow_conns()          # stream accepted -> ramp up one more slot
                         self._capture_response(r)   # for the drawer's Headers tab
@@ -1047,6 +1060,7 @@ class Downloader:
                                     if self.t.supports_range and seg.complete:
                                         break
                     finally:
+                        self._live_parts.discard(seg.index)
                         self._streams(-1, src, line)
                 if self.t.supports_range and not seg.complete:
                     # A server may answer a range with less than was asked:
@@ -1451,7 +1465,7 @@ class Downloader:
 
         threads = []
         for i, seg in enumerate(self.t.segments):
-            th = threading.Thread(target=self._worker, args=(seg,), daemon=True)
+            th = threading.Thread(target=self._parts, args=(seg,), daemon=True)
             threads.append(th)
             th.start()
             if i < len(self.t.segments) - 1:
@@ -1460,6 +1474,7 @@ class Downloader:
         flushed = time.monotonic()
         while any(th.is_alive() for th in threads):
             self.t.recompute_downloaded()
+            self._measure_parts(time.monotonic())
             if time.monotonic() - flushed >= FLUSH_EVERY:
                 self._flush_to_disk(temp_path)
                 flushed = time.monotonic()
@@ -1521,6 +1536,77 @@ class Downloader:
                 self.t.status = T.COMPLETED
         else:
             self.t.status = T.PAUSED
+
+    def _stopped(self):
+        return (self.t.pause_requested or self.t.cancel_requested
+                or self.t.status == T.ERROR)
+
+    def _parts(self, seg):
+        """A thread's work: its part, then halves of the slowest ones while
+        any part is unfinished. It used to end with its part, and the
+        download waited on its slowest part alone."""
+        while not self._stopped():
+            self._worker(seg)
+            if self._stopped() or not seg.complete or not self.t.supports_range:
+                return
+            speed, seg = self._rates.get(seg.index, 0), None
+            while seg is None:
+                if self._stopped() or all(s.complete for s in list(self.t.segments)):
+                    return
+                seg = self._steal(speed)
+                if seg is None:
+                    time.sleep(0.25)
+
+    def _measure_parts(self, now):
+        """Each streaming part's speed (bytes/s, smoothed), for _steal."""
+        for s in list(self.t.segments):
+            last = self._rate_seen.get(s.index)
+            self._rate_seen[s.index] = (s.downloaded, now)
+            if s.index not in self._live_parts or last is None or now <= last[1]:
+                continue
+            got = max(0.0, (s.downloaded - last[0]) / (now - last[1]))
+            was = self._rates.get(s.index)
+            self._rates[s.index] = got if was is None else 0.7 * was + 0.3 * got
+
+    def _steal(self, speed=0):
+        """The end of the streaming part with the most time left, as a new
+        part (or None). `speed`: what this thread's last part ran at; the cut
+        is made where both would finish together (half when it is not known).
+        A crawling connection's part has the most time left, so it is the
+        first split, and split again. Nothing while a part
+        waits to start: a server's limit or a line keeps it at the gate, and
+        the slot this thread let go of is its. The new part goes into the
+        list before the old one is cut short, so a list saved in between
+        holds a range twice (fetched twice), never not at all; the cut is at
+        least MIN_SPLIT past where the part has got to, so a chunk being
+        written cannot cross it (_worker reads seg.end at every chunk)."""
+        with self._split_lock:
+            segs = list(self.t.segments)
+            if any(not s.complete and s.index not in self._live_parts for s in segs):
+                return None
+            best, most = None, MIN_SPLIT_SECONDS
+            for s in segs:
+                left = s.end - (s.start + s.downloaded) + 1
+                rate = self._rates.get(s.index, 0)
+                if s.index not in self._live_parts or left < 2 * MIN_SPLIT or rate <= 0:
+                    continue
+                if left / rate > most:
+                    best, most = s, left / rate
+            if best is None:
+                return None
+            pos = best.start + best.downloaded
+            left = best.end - pos + 1
+            rate = self._rates[best.index]
+            keep = int(left * rate / (rate + speed)) if speed > 0 else left // 2
+            keep = min(max(MIN_SPLIT, keep), left - MIN_SPLIT)
+            cut = pos + keep
+            new = T.Segment(max(s.index for s in segs) + 1, cut, best.end)
+            new.saved = 0
+            self.t.segments.append(new)
+            best.end = cut - 1
+            log.debug("%s: part %d split at %d for part %d", self.t.filename,
+                      best.index, cut, new.index)
+            return new
 
     def _flush_to_disk(self, path):
         """Force the file to disk, then let each part save as far as it had

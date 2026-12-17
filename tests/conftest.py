@@ -79,14 +79,14 @@ def only_a_widgets_app():
 
 @pytest.fixture(autouse=True)
 def no_stray_workers():
-    """No download worker (_execute / _worker) started by a test may outlive
-    it (B5)."""
+    """No download worker (_execute / _worker / _parts - a segment thread's
+    own target since parts are split) started by a test may outlive it (B5)."""
     def workers():
         return {
             th for th in threading.enumerate()
             if th.is_alive()
             and getattr(getattr(th, "_target", None), "__name__", "")
-            in ("_execute", "_worker")
+            in ("_execute", "_worker", "_parts")
         }
 
     before = workers()
@@ -290,6 +290,8 @@ def media_server():
 
     .put(path, data, etag=None)   serve data at /path (any query string)
     .rate        bytes/s per connection (0 = as fast as it goes)
+    .rates       {n: bytes/s}: the n-th answer with a body (0 = the first)
+                 at its own speed - a slow CDN node, a throttled connection
     .limit       connections served at once; past it a request is refused
     .refuse      how: "403", "429", "503" (nginx limit_conn's default)
                  or "reset" (TCP RST)
@@ -311,7 +313,7 @@ def media_server():
     import urllib.parse
 
     files, etags = {}, {}
-    state = {"active": 0, "max_active": 0, "refused": 0, "serving": 0}
+    state = {"active": 0, "max_active": 0, "refused": 0, "serving": 0, "bodies": 0}
     lock = threading.Lock()
 
     class Handler(http.server.BaseHTTPRequestHandler):
@@ -400,14 +402,18 @@ def media_server():
             self.end_headers()
             if head:
                 return
+            with lock:
+                nth = state["bodies"]
+                state["bodies"] += 1
+            rate = srv.rates.get(nth, srv.rate)
             pos, t0, sent = start, time.monotonic(), 0
             while pos <= end:
                 n = min(65536, end - pos + 1)
                 self.wfile.write(data[pos:pos + n])
                 pos += n
                 sent += n
-                if srv.rate:
-                    ahead = sent / srv.rate - (time.monotonic() - t0)
+                if rate:
+                    ahead = sent / rate - (time.monotonic() - t0)
                     if ahead > 0:
                         time.sleep(ahead)
 
@@ -419,6 +425,7 @@ def media_server():
 
     srv = _Server(Handler)
     srv.log, srv.rate, srv.limit, srv.refuse = [], 0, 0, "403"
+    srv.rates = {}
     srv.tokens, srv.no_range, srv.html = None, set(), set()
     srv.forbid_range, srv.linger, srv.timeline = set(), 0, []
 
