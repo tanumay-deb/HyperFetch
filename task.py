@@ -211,6 +211,9 @@ class DownloadTask:
         # it, and waits out a growing delay before trying again.
         self.stall_count = 0
         self.retry_after = 0.0
+        # when an HTTP download began waiting for the internet (0: not
+        # waiting) - the card says so. Not saved, like retry_after.
+        self.net_wait = 0.0
         # Why a torrent last gave its slot back ("no peers" / "no seeders") and
         # when - read by the window to say so. Not saved, like retry_after.
         self.yield_reason = ""

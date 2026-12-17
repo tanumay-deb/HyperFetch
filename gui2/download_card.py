@@ -516,7 +516,9 @@ class DownloadCardWidget(QFrame):
                 self.sub.setToolTip(said + "\n\n" + raw)
         else:
             parts = [f"{human_size(t.downloaded)} / {human_size(t.total_size)}"]
-            if t.status == T.DOWNLOADING:
+            if t.status == T.DOWNLOADING and getattr(t, "net_wait", 0):
+                parts.append("Waiting for the internet…")
+            elif t.status == T.DOWNLOADING:
                 spd = human_speed(bps)
                 if spd:
                     parts.append(spd)

@@ -4,6 +4,7 @@ A ``Downloader`` is bound to one :class:`task.DownloadTask` and run synchronousl
 inside a worker thread by the queue. It updates the task's fields in place so the
 GUI (polling on a timer) reflects live progress.
 """
+import errno
 import json
 import os
 import re
@@ -166,6 +167,12 @@ STAGGER = 0.01         # delay between segment thread starts (rate-limit friendl
 # how often a running download's file is forced to disk, and its parts'
 # saved progress moved up to what that covered (Downloader._flush_to_disk)
 FLUSH_EVERY = 3.0
+# no internet (Downloader._net_down): how long a download waits for it to
+# come back, and the longest wait between tries (2 s, doubling up to this)
+NET_WAIT = 30 * 60
+NET_RETRY_MAX = 60.0
+_NET_DOWN_ERRNOS = {errno.ENETUNREACH, errno.EHOSTUNREACH, errno.ENETDOWN,
+                    10050, 10051, 10065}     # WSAENETDOWN / ENETUNREACH / EHOSTUNREACH
 
 # Process-wide cap on concurrent segment connections across ALL downloads.
 # Without it, N concurrent tasks each open `segments` sockets (N×8), and those
@@ -423,6 +430,7 @@ class Downloader:
         self._line_fails = collections.Counter()
         self._line_dead = set()
         self._line_ended = {}           # line -> when the last of its streams ended
+        self._net_since = None          # when the internet went (monotonic), while it is gone
         # one keep-alive session for this download's probe + all segment threads.
         # Auto mode (num_segments==0) can fan out to 32 segments, so size for that.
         self._session = _make_session(max(8, self.num_segments or 32))
@@ -915,6 +923,7 @@ class Downloader:
         temp_path = utils.temp_download_path(self.t)
         attempts = 0
         refusals = 0                    # 403s after the link served us (below)
+        net_tries = 0                   # waits for the internet in a row
 
         while not self.t.pause_requested and not self.t.cancel_requested:
             if self.t.supports_range:
@@ -958,6 +967,7 @@ class Downloader:
             session = self._line_sessions.get(line, self._session)
             retry_exc = None
             wait_attempt = attempts
+            wait_for = None
             accepted = False
             sent = time.monotonic()
             before = seg.downloaded
@@ -1002,6 +1012,8 @@ class Downloader:
                                         seg.index, self.t.filename, r.status_code, cr or "no range")
                         return
                     accepted = True
+                    net_tries = 0
+                    self._net_back()
                     if line is not None:
                         self._line_fails[line] = 0
                     self._streams(+1, src, line)
@@ -1121,6 +1133,13 @@ class Downloader:
                             self.t.error = f"HTTP {code} — the server refused the download"
                         log.warning("HTTP %s seg %d: %s", code, seg.index, self.t.filename)
                     return
+                elif not accepted and code is None and self._net_down(e):
+                    # no internet: not a retry, and not the server's limit -
+                    # it waits for the internet (the card says so) and goes on
+                    if not self._wait_for_net():
+                        return
+                    net_tries += 1
+                    retry_exc, wait_for = e, min(2 ** net_tries, NET_RETRY_MAX)
                 else:
                     attempts += 1
                     if attempts > MAX_RETRIES:
@@ -1163,7 +1182,57 @@ class Downloader:
                 self._release_conn()
                 self._leave_line(line)
             if retry_exc is not None:
-                self._backoff_sleep(retry_exc, wait_attempt)
+                self._backoff_sleep(retry_exc, wait_attempt, wait_for)
+
+    @staticmethod
+    def _net_down(exc):
+        """Whether a failed request says the network is not there: a name
+        that will not resolve, a connect timeout, the network or the host
+        unreachable. A refused connection is a server's answer, and an error
+        once a stream was going (a read timeout, a reset) is retried as ever."""
+        if isinstance(exc, requests.exceptions.ConnectTimeout):
+            return True
+        seen, todo = set(), [exc]
+        while todo:
+            e = todo.pop()
+            if e is None or id(e) in seen or not isinstance(e, BaseException):
+                continue
+            seen.add(id(e))
+            if isinstance(e, ConnectionRefusedError):
+                return False
+            if isinstance(e, (socket.gaierror, urllib3.exceptions.NameResolutionError)):
+                return True
+            if isinstance(e, OSError) and (e.errno in _NET_DOWN_ERRNOS
+                                           or getattr(e, "winerror", None) in _NET_DOWN_ERRNOS):
+                return True
+            todo += [getattr(e, "reason", None), e.__cause__, e.__context__]
+            todo += [a for a in e.args if isinstance(a, BaseException)]
+        return False
+
+    def _wait_for_net(self):
+        """True while the download may go on waiting for the internet; False
+        once it has waited NET_WAIT (the task is ERROR then)."""
+        with self._conn_cv:
+            now = time.monotonic()
+            if self._net_since is None:
+                self._net_since = now
+                self.t.net_wait = time.time()
+                self.t.log_event("No internet: waiting for it to come back")
+                log.info("%s: no internet, waiting", self.t.filename)
+            if now - self._net_since < NET_WAIT:
+                return True
+        if not self.t.cancel_requested:
+            self.t.status = T.ERROR
+            self.t.error = "No internet for %d minutes — Resume to retry" % (NET_WAIT // 60)
+        return False
+
+    def _net_back(self):
+        with self._conn_cv:
+            if self._net_since is None:
+                return
+            self._net_since = None
+            self.t.net_wait = 0.0
+        self.t.log_event("The internet is back")
 
     @staticmethod
     def _retry_wait(exc, attempt):
@@ -1179,12 +1248,13 @@ class Downloader:
             return PUSHBACK_WAIT
         return min(2 ** attempt, 30)        # 2, 4, 8, 16, 30
 
-    def _backoff_sleep(self, exc, attempt):
+    def _backoff_sleep(self, exc, attempt, seconds=None):
         """Sleep in small steps so pause/cancel stays responsive.
         Polling cancel_requested too (not just pause) — otherwise a Cancel
         during a 60s Retry-After window would sit dormant until the sleep
         ended, instead of breaking out within ~200ms."""
-        deadline = time.monotonic() + self._retry_wait(exc, attempt)
+        deadline = time.monotonic() + (self._retry_wait(exc, attempt)
+                                       if seconds is None else seconds)
         while not self.t.pause_requested and not self.t.cancel_requested:
             left = deadline - time.monotonic()
             if left <= 0:
@@ -1397,6 +1467,7 @@ class Downloader:
         for th in threads:
             th.join()
         self.t.recompute_downloaded()
+        self.t.net_wait = 0.0
         if not self.t.cancel_requested:
             self._flush_to_disk(temp_path)
         self.t.line_conns = {}
