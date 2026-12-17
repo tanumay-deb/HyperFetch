@@ -69,6 +69,15 @@ class Segment:
         self.start = start          # absolute byte offset in the final file
         self.end = end              # inclusive end offset
         self.downloaded = 0         # bytes already written to the part file
+        # bytes of it known to be on disk (Downloader forces the file there):
+        # what the download list saves. None: not tracked - a part no engine
+        # run has held saves as it reads.
+        self.saved = None
+
+    @property
+    def kept(self):
+        """What a resume may count on: written, and forced to disk."""
+        return self.downloaded if self.saved is None else min(self.saved, self.downloaded)
 
     @property
     def size(self):
@@ -429,15 +438,19 @@ class DownloadTask:
     def to_dict(self):
         with self.lock:
             downloaded, seg_done, seg_total = self.downloaded, self.seg_done, self.seg_total
+        segs = list(self.segments)
         return {
             "id": self.id,
             "url": self.url,
             "save_path": self.save_path,
             "filename": self.filename,
             "total_size": self.total_size,
-            "downloaded": downloaded,
+            # a part only as far as the disk has it: after a power cut the list
+            # claimed bytes Windows never wrote, and they read back as zeros
+            "downloaded": sum(s.kept for s in segs) if segs else downloaded,
             "supports_range": self.supports_range,
-            "segments": [s.__dict__ for s in self.segments],
+            "segments": [{"index": s.index, "start": s.start, "end": s.end,
+                          "downloaded": s.kept} for s in segs],
             "status": self.status,
             "error": self.error,
             "speed_limit": self.speed_limit,
@@ -490,7 +503,7 @@ class DownloadTask:
         segs = []
         for sd in d.get("segments", []):
             seg = Segment(sd["index"], sd["start"], sd["end"])
-            seg.downloaded = sd.get("downloaded", 0)
+            seg.downloaded = seg.saved = sd.get("downloaded", 0)
             segs.append(seg)
         # anything that was in flight when the app closed/crashed must come
         # back as Paused, but flagged so the app automatically resumes it.

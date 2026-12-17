@@ -163,6 +163,9 @@ REFUSED = (403, 429, 503, None)
 # served a byte is dropped: it refuses us or is down, not merely busy
 HANDED_BACK_MAX = 3
 STAGGER = 0.01         # delay between segment thread starts (rate-limit friendly)
+# how often a running download's file is forced to disk, and its parts'
+# saved progress moved up to what that covered (Downloader._flush_to_disk)
+FLUSH_EVERY = 3.0
 
 # Process-wide cap on concurrent segment connections across ALL downloads.
 # Without it, N concurrent tasks each open `segments` sockets (N×8), and those
@@ -1370,6 +1373,8 @@ class Downloader:
             log.info("%s over %d lines: %s", self.t.filename, len(self._lines), names)
 
         self.t.recompute_downloaded()
+        for s in self.t.segments:
+            s.saved = s.downloaded      # where this run starts is on disk already
         log.info("HTTP %s: %d segment(s), %d bytes, range=%s",
                  self.t.filename, len(self.t.segments), self.t.total_size,
                  self.t.supports_range)
@@ -1382,12 +1387,18 @@ class Downloader:
             if i < len(self.t.segments) - 1:
                 time.sleep(STAGGER)
 
+        flushed = time.monotonic()
         while any(th.is_alive() for th in threads):
             self.t.recompute_downloaded()
+            if time.monotonic() - flushed >= FLUSH_EVERY:
+                self._flush_to_disk(temp_path)
+                flushed = time.monotonic()
             time.sleep(0.25)
         for th in threads:
             th.join()
         self.t.recompute_downloaded()
+        if not self.t.cancel_requested:
+            self._flush_to_disk(temp_path)
         self.t.line_conns = {}
 
         # ---- decide final state ----
@@ -1439,6 +1450,30 @@ class Downloader:
                 self.t.status = T.COMPLETED
         else:
             self.t.status = T.PAUSED
+
+    def _flush_to_disk(self, path):
+        """Force the file to disk, then let each part save as far as it had
+        got before that (task.Segment.saved). Its chunks are flushed to
+        Windows as they come, not to the disk: after a power cut the list
+        claimed bytes that were never written, and the sparse file read them
+        as zeros - "Completed" with holes. A one-stream download starts over
+        anyway."""
+        if not self.t.supports_range or not os.path.exists(path):
+            return
+        got = [(s, s.downloaded) for s in list(self.t.segments)]
+        began = time.monotonic()
+        try:
+            # one handle forces the file's cached data, whichever handle wrote it
+            with open(path, "r+b") as f:
+                os.fsync(f.fileno())
+        except OSError as e:
+            log.warning("could not force %s to disk: %s", self.t.filename, e)
+            return
+        took = time.monotonic() - began
+        if took > 1:
+            log.info("forcing %s to disk took %.1f s", self.t.filename, took)
+        for s, n in got:
+            s.saved = n
 
     def _fetch_expected_hash(self):
         """Look for a <file>.sha256 / .sha256sum sidecar; return the 64-hex digest
