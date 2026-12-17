@@ -177,6 +177,10 @@ NET_RETRY_MAX = 60.0
 # the part has got (eight 64 KB chunks)
 MIN_SPLIT = 512 * 1024
 MIN_SPLIT_SECONDS = 2.0
+# how much of a finished file each read of its SHA-256 check takes
+# (Downloader._verify_hash): 4 MiB into one buffer hashed 1 GiB in 0.67 s,
+# 1 MiB reads in 0.91 s (this PC, 2026-12-17)
+HASH_CHUNK = 4 * 1024 * 1024
 # a metalink (RFC 5854): the mirror list MirrorBrain / MirrorCache answer
 # aria2's Accept with (openSUSE, LibreOffice) - asked for on the probe's HEAD
 METALINK_ACCEPT = "*/*, application/metalink4+xml, application/metalink+xml"
@@ -1773,15 +1777,30 @@ class Downloader:
             self.t.hash_status = "nohash"
             return None
         h = hashlib.sha256()
+        t = self.t
+        # the card says how far it has read (task.verifying): on a hard disk
+        # 4 GB took near a minute at 100%, saying nothing
+        t.verified_bytes = t.verified_pct = 0
+        buf = bytearray(HASH_CHUNK)
+        view = memoryview(buf)
         try:
-            with open(self.t.save_path, "rb") as f:
-                for chunk in iter(lambda: f.read(1024 * 1024), b""):
-                    if self.t.cancel_requested:
+            with open(t.save_path, "rb", buffering=0) as f:
+                t.verified_of = os.fstat(f.fileno()).st_size
+                t.verifying = True
+                while True:
+                    n = f.readinto(buf)
+                    if not n:
+                        break
+                    if t.cancel_requested:
                         return None
-                    h.update(chunk)
+                    h.update(view[:n])
+                    t.verified_bytes += n
+                    t.verified_pct = t.verified_bytes * 100 // max(1, t.verified_of)
         except OSError:
-            self.t.hash_status = "nohash"
+            t.hash_status = "nohash"
             return None
+        finally:
+            t.verifying = False
         self.t.sha256 = h.hexdigest().lower()
         if not expected:
             self.t.hash_status = "nohash"

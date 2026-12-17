@@ -460,11 +460,13 @@ class DownloadCardWidget(QFrame):
             seen = int(getattr(t, "verified_bytes", 0) or 0)
             # the whole torrent: a check reads unticked files too
             total = getattr(t, "verified_of", 0) or t.total_size or 0
+            # a torrent's pieces, or a file's SHA-256 (downloader._verify_hash)
+            what = "Rechecking" if is_tor else "Checking the file"
             if seen and total:
-                self.sub.setText("Rechecking  •  %s / %s  •  %d%%"
-                                 % (human_size(seen), human_size(total), pct))
+                self.sub.setText("%s  •  %s / %s  •  %d%%"
+                                 % (what, human_size(seen), human_size(total), pct))
             else:
-                self.sub.setText("Rechecking…")
+                self.sub.setText(what + "…")
         elif t.status == T.DOWNLOADING and getattr(t, "finishing", False):
             # everything is fetched; ffmpeg is rewriting it (hls.remux)
             self.sub.setText("Saving as MP4…")
