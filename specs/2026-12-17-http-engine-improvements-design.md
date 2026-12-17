@@ -116,7 +116,16 @@ Today `_build_segments` cuts the file into fixed parts and each thread
   4.2 then, 4.4 now. Top speed 744 -> ~620 MiB/s: part A's forced write of
   the whole file at the end.
 
-### D. A server's connection limit is remembered (idea 3)
+### D. A server's connection limit is remembered (idea 3) - NOT BUILT
+
+Built and measured 2026-12-17, then taken out: no gain. A server capped at 2
+connections, 16 MiB at 2 MiB/s a connection, 8 parts: nothing remembered
+5.11 s / 16 refusals; starting at the remembered 2 (as designed) 4.86 s / 16;
+also never going above it 5.11 s / 12. The refusals come as each part ends -
+the server counts a connection a moment past its last byte, which
+`_pushed_back` already meets - not from the starting gate. The code and its
+test are in scratchpad `engine_bench/part-d-host-limits.patch` if it is ever
+wanted. What follows is the design as it was.
 
 Today every download starts at 4 connections and meets a capped server's limit
 again by being refused (`_pushed_back`).
