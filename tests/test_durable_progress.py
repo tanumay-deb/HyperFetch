@@ -87,3 +87,27 @@ def test_the_file_is_forced_to_disk_every_few_seconds_and_at_a_pause(
     assert len(synced) >= 2
     assert all(s.saved == s.downloaded for s in t.segments)
     assert t.to_dict()["downloaded"] == t.downloaded > 0
+
+
+def test_the_list_keeps_counting_while_a_slow_disk_is_forced(
+        media_server, make_payload, tmp_path, monkeypatch):
+    """On a hard disk one force took up to 5 s (WD3200BPVT, a 64 MiB/s
+    download, 2026-12-17). The monitor waited in it, and nothing counted the
+    parts meanwhile: the card's progress and speed stood still."""
+    data = media_server.put("f.bin", make_payload(SIZE))
+    media_server.rate = 512 * 1024                   # 4 parts: two seconds each
+    monkeypatch.setattr(downloader, "FLUSH_EVERY", 0.2)
+    t = T.DownloadTask(media_server.url("f.bin"), str(tmp_path / "f.bin"))
+    grew = []
+    real = downloader.os.fsync
+
+    def slow_disk(fd):
+        before = t.downloaded
+        time.sleep(1.0)
+        if before < SIZE:                            # not the force as it ends
+            grew.append(t.downloaded > before)
+        real(fd)
+    monkeypatch.setattr(downloader.os, "fsync", slow_disk)
+    Downloader(t, segments=4).run()
+    assert t.status == T.COMPLETED and open(t.save_path, "rb").read() == data
+    assert grew and all(grew), grew

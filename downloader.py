@@ -1551,16 +1551,20 @@ class Downloader:
             if i < len(self.t.segments) - 1:
                 time.sleep(STAGGER)
 
-        flushed = time.monotonic()
-        while any(th.is_alive() for th in threads):
-            self.t.recompute_downloaded()
-            self._measure_parts(time.monotonic())
-            if time.monotonic() - flushed >= FLUSH_EVERY:
-                self._flush_to_disk(temp_path)
-                flushed = time.monotonic()
-            time.sleep(0.25)
-        for th in threads:
-            th.join()
+        stop_flush = threading.Event()
+        flusher = threading.Thread(target=self._flusher, args=(temp_path, stop_flush),
+                                   daemon=True)
+        flusher.start()
+        try:
+            while any(th.is_alive() for th in threads):
+                self.t.recompute_downloaded()
+                self._measure_parts(time.monotonic())
+                time.sleep(0.25)
+            for th in threads:
+                th.join()
+        finally:
+            stop_flush.set()
+            flusher.join()
         self.t.recompute_downloaded()
         self.t.net_wait = 0.0
         if not self.t.cancel_requested:
@@ -1688,6 +1692,14 @@ class Downloader:
             log.debug("%s: part %d split at %d for part %d", self.t.filename,
                       best.index, cut, new.index)
             return new
+
+    def _flusher(self, path, stop):
+        """_flush_to_disk every FLUSH_EVERY, on a thread of its own: on a hard
+        disk one force took up to 5 s (a 64 MiB/s download, 2026-12-17), and
+        the monitor waiting in it left the card's progress and speed standing
+        still. The download itself was not slowed."""
+        while not stop.wait(FLUSH_EVERY):
+            self._flush_to_disk(path)
 
     def _flush_to_disk(self, path):
         """Force the file to disk, then let each part save as far as it had

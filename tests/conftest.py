@@ -80,13 +80,14 @@ def only_a_widgets_app():
 @pytest.fixture(autouse=True)
 def no_stray_workers():
     """No download worker (_execute / _worker / _parts - a segment thread's
-    own target since parts are split) started by a test may outlive it (B5)."""
+    own target since parts are split - or _flusher) started by a test may
+    outlive it (B5)."""
     def workers():
         return {
             th for th in threading.enumerate()
             if th.is_alive()
             and getattr(getattr(th, "_target", None), "__name__", "")
-            in ("_execute", "_worker", "_parts")
+            in ("_execute", "_worker", "_parts", "_flusher")
         }
 
     before = workers()
