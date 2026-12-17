@@ -854,7 +854,7 @@ class Downloader:
             self.t.log_event("The server lists %d mirror%s; they serve parts too"
                              % (len(new), "s" * (len(new) != 1)))
         if m["sha256"]:
-            self.t.sha256 = m["sha256"]
+            self.t.sha256_expected = m["sha256"]
 
     def _take_server_name(self):
         """The name the server gives the file, when its name came from the
@@ -1618,7 +1618,7 @@ class Downloader:
                 return
             # a sidecar sits beside a file's own URL; a video's signed link
             # has none, and appending to its query only bothers the CDN
-            if ((utils.HASH_CHECK or self.t.sha256) and not self._media
+            if ((utils.HASH_CHECK or self.t.sha256_expected) and not self._media
                     and self._verify_hash() is False):
                 self.t.status = T.ERROR
                 self.t.error = "SHA-256 mismatch — the file may be corrupt"
@@ -1764,15 +1764,16 @@ class Downloader:
         return None
 
     def _verify_hash(self, always_digest=False):
-        """Verify the finished file's SHA-256 against the sidecar digest.
+        """Verify the finished file's SHA-256 against what the server's
+        metalink said (task.sha256_expected), else a sidecar's digest.
         Returns True (match), False (mismatch), or None (no sidecar / unreadable).
-        The computed digest is stored on the task for the drawer's Integrity
+        The computed digest is stored on the task (task.sha256) for the drawer's Integrity
         section. `always_digest=True` (Force Recheck) hashes the file even when
         no sidecar exists, so the user still gets a digest to compare by hand;
         the normal completion path skips that cost when there is nothing to
         compare against."""
         import hashlib
-        expected = self.t.sha256 or self._fetch_expected_hash()
+        expected = self.t.sha256_expected or self._fetch_expected_hash()
         if not expected and not always_digest:
             self.t.hash_status = "nohash"
             return None

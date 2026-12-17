@@ -20,7 +20,7 @@ def test_the_check_shows_how_far_it_has_read(media_server, make_payload, tmp_pat
                                               monkeypatch):
     data = media_server.put("f.bin", make_payload(SIZE))
     t = T.DownloadTask(media_server.url("f.bin"), str(tmp_path / "f.bin"))
-    t.sha256 = hashlib.sha256(data).hexdigest()          # as a metalink gives it
+    t.sha256_expected = hashlib.sha256(data).hexdigest()  # as a metalink gives it
     seen = []
     real = hashlib.sha256
 

@@ -160,7 +160,9 @@ again by being refused (`_pushed_back`).
   http(s) URLs not the download's own (up to 10, by priority), and the
   sha-256. URLs go into `task.mirrors` (the extra-link machinery: no browser
   headers, every answer checked, a bad one dropped). The sha-256 is kept on
-  the task (`task.sha256`, saved) and checked when it finishes, whatever the
+  the task (`task.sha256_expected`, saved; `task.sha256` stays the
+  digest of the file as read - one field for both let a bad file pass, review
+  finding of 2026-12-17) and checked when it finishes, whatever the
   checksum setting - a mismatch is ERROR as today's.
 - Servers that do not offer one answer HEAD as before: no extra request.
 - The privacy page's "sites you download from" line names mirrors a server
