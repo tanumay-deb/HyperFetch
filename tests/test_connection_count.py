@@ -32,7 +32,9 @@ def test_what_is_shown_is_what_streams(media_server, tmp_path):
     finally:
         done.set()
         w.join()
-    assert t.status == T.COMPLETED and len(t.segments) == 8
+    # 8 parts cut; near the end a free connection may take the end of the
+    # last slow one (Downloader._steal), so one or two more
+    assert t.status == T.COMPLETED and len(t.segments) >= 8
     assert t.http_conns == 0, "a finished download has none open"
     # two served at once, and for an instant a third: the server frees a
     # slot as it sends its last byte, the next range is accepted, and this
