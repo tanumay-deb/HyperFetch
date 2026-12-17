@@ -14,6 +14,7 @@ import time
 import pytest
 
 import lines
+import downloader
 import task as T
 import utils
 from downloader import Downloader, parts_for
@@ -202,6 +203,8 @@ def test_every_line_dropped_goes_on_unbound(line_server, two_lines, tmp_path):
 
 @pytest.mark.parametrize("off", [None, ["B", "C"]])
 def test_one_line_or_off_changes_nothing(line_server, two_lines, monkeypatch, tmp_path, off):
+    # what is counted is the cut: no part split near the end (_steal)
+    monkeypatch.setattr(downloader, "MIN_SPLIT_SECONDS", float("inf"))
     srv = line_server(32 * MiB)
     two_lines()
     monkeypatch.setattr(utils, "LINES_OFF", off)
@@ -212,7 +215,9 @@ def test_one_line_or_off_changes_nothing(line_server, two_lines, monkeypatch, tm
     assert srv.ranges["127.0.0.2"] == 0
 
 
-def test_parts_for_two_lines(line_server, two_lines, tmp_path):
+def test_parts_for_two_lines(line_server, two_lines, tmp_path, monkeypatch):
+    # what is counted is the cut: no part split near the end (_steal)
+    monkeypatch.setattr(downloader, "MIN_SPLIT_SECONDS", float("inf"))
     two_lines()
     (tmp_path / "a").mkdir()
     (tmp_path / "b").mkdir()
