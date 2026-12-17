@@ -28,6 +28,7 @@ const WANT = [
   "chips pressed: all=false active=false paused=true done=false failed=false",
   "nav current: Compressed",
   "card names: Select a.zip | a.zip | Resume a.zip, Remove from list a.zip, More actions a.zip",
+  "net wait: 4 B / 10 B · Waiting for the internet…",
 ];
 (async () => {
   await tick(); await tick();
@@ -60,6 +61,12 @@ const WANT = [
     log("card names:", pick.getAttribute("aria-label"), "|", track && track.getAttribute("aria-label"), "|",
       [...card.querySelectorAll(".act button")].map((b) => b.getAttribute("aria-label")).join(", "));
   }
+  // a download the engine holds until the internet is back, as the card says it
+  Object.assign(D, { status: "Downloading", netWait: true });
+  w.document.querySelector('.chip[data-state="all"]').click();   // Paused hid it
+  await new Promise((r) => w.setTimeout(r, 1700));      // the next poll
+  const sub = w.document.querySelector(".card .sub");
+  log("net wait:", sub && sub.textContent);
   const missed = WANT.filter((x) => !lines.includes(x));
   if (missed.length) {
     console.error("web page check failed; missing:\n  " + missed.join("\n  "));

@@ -636,6 +636,8 @@ def create_app(queue, save_dir, pending=None, token=None, pair_requests=None):
             "seeding": bool(getattr(t, "seeding", False)),
             "verifying": bool(getattr(t, "verifying", False)),
             "verifiedPercent": int(getattr(t, "verified_pct", 0) or 0),
+            # the engine waits for the internet (downloader._wait_for_net)
+            "netWait": bool(getattr(t, "net_wait", 0)),
             "fetchingMeta": bool(getattr(t, "meta_fetching", False)),
             "metaFailed": bool(getattr(t, "meta_failed", False)),
         }

@@ -86,8 +86,8 @@ running download.
   is sent). Online, a name that will not resolve or a server that will not
   answer is the site's, and is retried and fails as before (review finding 2,
   fixed after the first cut waited 30 minutes for it).
-- My calls: 30 min and 60 s as said; the web client shows its status as now
-  (Downloading) - not changed.
+- My calls: 30 min and 60 s as said. The web client says "Waiting for the
+  internet…" too (`netWait`; review finding 3 - the first cut left it out).
 
 ### C. The slowest part is split when a connection is free (ideas 1 + 2)
 

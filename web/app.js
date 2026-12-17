@@ -519,6 +519,9 @@ function subtitle(d, bps) {
                         (d.upSpeed ? " · ↑ " + speed(d.upSpeed) : "");
 
   const bits = [bytes(d.doneBytes) + " / " + bytes(d.totalBytes)];
+  // as the app's card says it: no speed or time left while it waits
+  if (d.netWait && d.status === "Downloading")
+    return bits.concat("Waiting for the internet…").join(" · ");
   if (bps > 0) bits.push(speed(bps));
   if (d.isTorrent) bits.push(swarm(d));
   if (bps > 0 && d.totalBytes > d.doneBytes) {
