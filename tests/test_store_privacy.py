@@ -15,7 +15,7 @@ import re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGE = os.path.join(ROOT, "docs", "privacy.html")
 STORE_PAGE = os.path.join(ROOT, "docs", "privacy-store.html")
-STORE_UPDATED = "16 December 2026"
+STORE_UPDATED = "17 December 2026"
 
 UPDATE_CHECK = '''      <li><strong>GitHub</strong>, to ask what the newest version is: when
       the application starts and once a day while it runs (Settings → General

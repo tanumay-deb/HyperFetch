@@ -177,6 +177,12 @@ NET_RETRY_MAX = 60.0
 # the part has got (eight 64 KB chunks)
 MIN_SPLIT = 512 * 1024
 MIN_SPLIT_SECONDS = 2.0
+# a metalink (RFC 5854): the mirror list MirrorBrain / MirrorCache answer
+# aria2's Accept with (openSUSE, LibreOffice) - asked for on the probe's HEAD
+METALINK_ACCEPT = "*/*, application/metalink4+xml, application/metalink+xml"
+METALINK_MAX = MiB
+METALINK_MIRRORS = 10
+_METALINK_NS = "{urn:ietf:params:xml:ns:metalink}"
 _NET_DOWN_ERRNOS = {errno.ENETUNREACH, errno.EHOSTUNREACH, errno.ENETDOWN,
                     10050, 10051, 10065}     # WSAENETDOWN / ENETUNREACH / EHOSTUNREACH
 
@@ -443,6 +449,7 @@ class Downloader:
         self._rates = {}
         self._rate_seen = {}
         self._split_lock = threading.Lock()
+        self._metalink = None           # what the first link's metalink said (_read_metalink)
         # one keep-alive session for this download's probe + all segment threads.
         # Auto mode (num_segments==0) can fan out to 32 segments, so size for that.
         self._session = _make_session(max(8, self.num_segments or 32))
@@ -699,6 +706,7 @@ class Downloader:
             size, accept, _ = self._probe_at(left[0], HEADERS)
         self.t.total_size = size
         self.t.supports_range = accept != "none" and size > 0
+        self._take_metalink()
 
     def _probe_at(self, url, headers):
         """(size, accept-ranges, refused) of one link: refused is the 403 or
@@ -706,9 +714,16 @@ class Downloader:
         refused = 0
         etag, last_mod = "", ""
         try:
-            r = self._session.head(url, headers=headers,
+            # the first link's HEAD also accepts a mirror list; a server with
+            # none answers it as any HEAD (aria2 has sent this for years)
+            r = self._session.head(url, headers=({**headers, "Accept": METALINK_ACCEPT}
+                                                 if url == self.url else headers),
                               allow_redirects=True,
                               timeout=CONNECT_TIMEOUT, verify=utils.VERIFY_TLS, proxies=utils.PROXIES)
+            if url == self.url and "metalink" in r.headers.get("Content-Type", "").lower():
+                # the list, not the file: what follows asks for the file
+                self._metalink = self._read_metalink(r.url or url, headers)
+                raise requests.RequestException("a metalink, not the file")
             size = _content_length(r)
             accept = r.headers.get("Accept-Ranges", "none").lower()
             self._probe_ctype = r.headers.get("Content-Type", "").split(";")[0].strip().lower()
@@ -771,6 +786,59 @@ class Downloader:
             if last_mod:
                 self.t.last_modified = last_mod
         return size, accept, refused
+
+    def _read_metalink(self, url, headers):
+        """{"size", "sha256", "urls"} of a metalink (RFC 5854, version 4),
+        or None: not there, over METALINK_MAX, not one. The expat Python
+        ships refuses entity-expansion attacks."""
+        import xml.etree.ElementTree as ET
+        try:
+            with self._session.get(url, headers={**headers, "Accept": METALINK_ACCEPT},
+                                   stream=True, allow_redirects=True,
+                                   timeout=CONNECT_TIMEOUT, verify=utils.VERIFY_TLS,
+                                   proxies=utils.PROXIES) as r:
+                if r.status_code != 200:
+                    return None
+                body = r.raw.read(METALINK_MAX + 1, decode_content=True) or b""
+            if len(body) > METALINK_MAX:
+                return None
+            f = ET.fromstring(body).find(_METALINK_NS + "file")
+            size = int(f.findtext(_METALINK_NS + "size") or -1)
+        except (requests.RequestException, urllib3.exceptions.HTTPError, OSError,
+                ET.ParseError, AttributeError, ValueError):
+            return None
+        sha = ""
+        for h in f.findall(_METALINK_NS + "hash"):
+            if h.get("type") == "sha-256" and re.fullmatch(r"[0-9a-fA-F]{64}", (h.text or "").strip()):
+                sha = h.text.strip().lower()
+        links = []
+        for u in f.findall(_METALINK_NS + "url"):
+            link = (u.text or "").strip()
+            try:
+                rank = int(u.get("priority") or 999999)
+            except ValueError:
+                rank = 999999
+            if link.lower().startswith(("http://", "https://")):
+                links.append((rank, link))
+        return {"size": size, "sha256": sha, "urls": [u for _, u in sorted(links)]}
+
+    def _take_metalink(self):
+        """The metalink's mirrors become extra links (task.mirrors: no
+        browser headers, every answer checked, a bad one dropped) and its
+        SHA-256 is checked as the download finishes - only when it is the
+        list of this file (its size)."""
+        m, self._metalink = self._metalink, None
+        if not m or m["size"] != self.t.total_size or self.t.total_size <= 0:
+            return
+        have = [self.url] + list(self.t.mirrors or [])
+        new = [u for u in m["urls"] if not any(utils.same_link(u, h) for h in have)]
+        new = new[:METALINK_MIRRORS]
+        if new and self.t.supports_range:
+            self.t.mirrors = list(self.t.mirrors or []) + new
+            self.t.log_event("The server lists %d mirror%s; they serve parts too"
+                             % (len(new), "s" * (len(new) != 1)))
+        if m["sha256"]:
+            self.t.sha256 = m["sha256"]
 
     def _take_server_name(self):
         """The name the server gives the file, when its name came from the
@@ -1526,7 +1594,8 @@ class Downloader:
                 return
             # a sidecar sits beside a file's own URL; a video's signed link
             # has none, and appending to its query only bothers the CDN
-            if utils.HASH_CHECK and not self._media and self._verify_hash() is False:
+            if ((utils.HASH_CHECK or self.t.sha256) and not self._media
+                    and self._verify_hash() is False):
                 self.t.status = T.ERROR
                 self.t.error = "SHA-256 mismatch — the file may be corrupt"
                 return
@@ -1671,7 +1740,7 @@ class Downloader:
         the normal completion path skips that cost when there is nothing to
         compare against."""
         import hashlib
-        expected = self._fetch_expected_hash()
+        expected = self.t.sha256 or self._fetch_expected_hash()
         if not expected and not always_digest:
             self.t.hash_status = "nohash"
             return None

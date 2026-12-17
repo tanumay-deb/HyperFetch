@@ -303,6 +303,8 @@ def media_server():
     .forbid_range  paths that answer a request with a Range 403 (hotlink
                  guards do this); a plain GET still gets the whole body
     .html        paths answered with a web page
+    .metalink    {path: bytes}: a request that accepts application/metalink4+xml
+                 is answered with these (MirrorBrain / MirrorCache's mirror list)
 
     .log holds one dict per request: method, path, query, range, headers.
     .stats["refused"] counts refusals, .stats["max_active"] the most served
@@ -333,6 +335,15 @@ def media_server():
                 return self._empty(403)
             if path in srv.forbid_range and self.headers.get("Range"):
                 return self._empty(403)
+            if path in srv.metalink and "metalink4" in (self.headers.get("Accept") or ""):
+                body = srv.metalink[path]
+                self.send_response(200)
+                self.send_header("Content-Type", "application/metalink4+xml; charset=UTF-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                if not head:
+                    self.wfile.write(body)
+                return
             if path in srv.html:
                 body = b"<!DOCTYPE html><html><body>a page</body></html>"
                 self.send_response(200)
@@ -426,6 +437,7 @@ def media_server():
     srv = _Server(Handler)
     srv.log, srv.rate, srv.limit, srv.refuse = [], 0, 0, "403"
     srv.rates = {}
+    srv.metalink = {}
     srv.tokens, srv.no_range, srv.html = None, set(), set()
     srv.forbid_range, srv.linger, srv.timeline = set(), 0, []
 

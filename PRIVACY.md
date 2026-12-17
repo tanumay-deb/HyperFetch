@@ -1,6 +1,6 @@
 # Privacy Policy — HyperFetch
 
-**Last updated: 1 December 2026.** The same policy is published at
+**Last updated: 17 December 2026.** The same policy is published at
 <https://tanumay-deb.github.io/HyperFetch/privacy.html>.
 
 HyperFetch is a desktop download accelerator plus a companion browser
@@ -78,9 +78,10 @@ The application does its work on your computer. It keeps its data in
 
 It connects to:
 
-- **The sites you download from** — the file's own server, a video site and
-  its streams, and, with checksum verification switched on, a `.sha256` file
-  beside the download. While a video waits in the queue, the application reads
+- **The sites you download from** — the file's own server, the mirrors it
+  lists for the file (some mirror networks do), a video site and its streams,
+  and, with checksum verification switched on, a `.sha256` file beside the
+  download. While a video waits in the queue, the application reads
   its page once to learn what it is called (Settings → Downloads → "Name
   videos while they wait", on by default): the site sees your IP address and
   which video it is, as it would once the download starts.
