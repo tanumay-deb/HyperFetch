@@ -1227,9 +1227,13 @@ class Downloader:
                             self.t.error = f"HTTP {code} — the server refused the download"
                         log.warning("HTTP %s seg %d: %s", code, seg.index, self.t.filename)
                     return
-                elif not accepted and code is None and self._net_down(e):
+                elif (not accepted and code is None and self._net_down(e)
+                      and not lines.online()):
                     # no internet: not a retry, and not the server's limit -
-                    # it waits for the internet (the card says so) and goes on
+                    # it waits for the internet (the card says so) and goes on.
+                    # While Windows says the PC is online, a name that will not
+                    # resolve or a server that will not answer is the site's:
+                    # it waited 30 minutes for an internet that was there.
                     if not self._wait_for_net():
                         return
                     net_tries += 1

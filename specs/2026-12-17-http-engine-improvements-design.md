@@ -81,6 +81,11 @@ running download.
   drawer's log gets one line when it starts and one when it is back. Cleared
   when a stream is accepted.
 - Such errors do not halve the connection gate (it is not the server's limit).
+- Only while Windows does not say the PC reaches the internet
+  (`lines.online()`: GetNetworkConnectivityHint, Windows' own check; nothing
+  is sent). Online, a name that will not resolve or a server that will not
+  answer is the site's, and is retried and fails as before (review finding 2,
+  fixed after the first cut waited 30 minutes for it).
 - My calls: 30 min and 60 s as said; the web client shows its status as now
   (Downloading) - not changed.
 

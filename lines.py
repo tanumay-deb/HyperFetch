@@ -151,6 +151,31 @@ def available():
             and not is_vpn_or_virtual(a)]
 
 
+class _HINT(ctypes.Structure):
+    # NL_NETWORK_CONNECTIVITY_HINT
+    _fields_ = [("level", ctypes.c_int), ("cost", ctypes.c_int),
+                ("approaching_limit", ctypes.c_ubyte), ("over_limit", ctypes.c_ubyte),
+                ("roaming", ctypes.c_ubyte)]
+
+
+_INTERNET_ACCESS = 3        # NetworkConnectivityLevelHintInternetAccess
+
+
+def online():
+    """Whether Windows says this PC reaches the internet: its own network
+    check's answer, nothing is sent. False when it says otherwise (no
+    network, local only, a sign-in page) or cannot say (off Windows, before
+    Windows 10 2004)."""
+    if sys.platform != "win32":
+        return False
+    try:
+        get = ctypes.windll.iphlpapi.GetNetworkConnectivityHint
+    except (AttributeError, OSError):
+        return False
+    hint = _HINT()
+    return get(ctypes.byref(hint)) == 0 and hint.level == _INTERNET_ACCESS
+
+
 def addresses(off):
     """(name, IPv4) of the lines there are now, but those named in `off` -
     unticked in Settings. Read as each download starts: DHCP moves addresses,

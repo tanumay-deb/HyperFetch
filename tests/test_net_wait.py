@@ -20,6 +20,7 @@ import requests
 import urllib3
 
 import downloader
+import lines
 import task as T
 from downloader import Downloader
 
@@ -80,6 +81,8 @@ def outage(monkeypatch):
         state["until"] = time.monotonic() + (state["for"] if state["for"] is not None else 1e9)
     monkeypatch.setattr(Downloader, "_probe", probe)
     monkeypatch.setattr(downloader, "NET_RETRY_MAX", 0.5, raising=False)
+    # and Windows says the PC is offline, as it does in an outage
+    monkeypatch.setattr(lines, "online", lambda: False, raising=False)
 
     def start(seconds):
         state["for"] = seconds
@@ -122,6 +125,33 @@ def test_it_gives_up_after_net_wait(media_server, make_payload, tmp_path,
     t, _ = _task(media_server, make_payload, tmp_path)
     Downloader(t, segments=4).run()
     assert t.status == T.ERROR and "No internet for" in t.error, t.error
+
+
+def test_a_name_gone_for_good_fails_while_the_pc_is_online(
+        media_server, make_payload, tmp_path, monkeypatch, outage):
+    """Windows says the PC reaches the internet: a name that will not
+    resolve, a server that will not answer, is the site's and not the
+    internet's. It fails as any lost connection does - it waited NET_WAIT
+    (30 minutes) saying "Waiting for the internet…" and held its slot."""
+    monkeypatch.setattr(downloader, "MAX_RETRIES", 1)
+    monkeypatch.setattr(downloader, "NET_WAIT", 20.0)
+    outage(None)
+    monkeypatch.setattr(lines, "online", lambda: True, raising=False)
+    t, _ = _task(media_server, make_payload, tmp_path)
+    seen = []
+    run = threading.Thread(target=Downloader(t, segments=4).run)
+    began = time.monotonic()
+    run.start()
+    while run.is_alive():
+        seen.append(getattr(t, "net_wait", 0))
+        time.sleep(0.05)
+    assert t.status == T.ERROR and "No internet" not in t.error, t.error
+    assert time.monotonic() - began < 15
+    assert not any(seen)
+
+
+def test_windows_says_whether_the_pc_is_online():
+    assert lines.online() in (True, False)
 
 
 def test_pause_ends_the_wait_at_once(media_server, make_payload, tmp_path, outage):
