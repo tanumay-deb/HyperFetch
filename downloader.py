@@ -721,8 +721,15 @@ class Downloader:
                               allow_redirects=True,
                               timeout=CONNECT_TIMEOUT, verify=utils.VERIFY_TLS, proxies=utils.PROXIES)
             if url == self.url and "metalink" in r.headers.get("Content-Type", "").lower():
-                # the list, not the file: what follows asks for the file
-                self._metalink = self._read_metalink(r.url or url, headers)
+                # the list, not the file: what follows asks for the file.
+                # LibreOffice's MirrorBrain labels the GET's answer a metalink
+                # and sends the file itself (measured 2026-12-17); its list is
+                # at <link>.meta4, the convention MirrorBrain serves
+                at = urllib.parse.urlsplit(r.url or url)
+                self._metalink = (self._read_metalink(r.url or url, headers)
+                                  or self._read_metalink(urllib.parse.urlunsplit(
+                                      at._replace(path=at.path + ".meta4", query="",
+                                                  fragment="")), headers))
                 raise requests.RequestException("a metalink, not the file")
             size = _content_length(r)
             accept = r.headers.get("Accept-Ranges", "none").lower()
@@ -799,7 +806,12 @@ class Downloader:
                                    proxies=utils.PROXIES) as r:
                 if r.status_code != 200:
                     return None
-                body = r.raw.read(METALINK_MAX + 1, decode_content=True) or b""
+                # an answer that is the file itself (LibreOffice's) stops here,
+                # not a megabyte in
+                body = r.raw.read(512, decode_content=True) or b""
+                if not body.lstrip(b"\xef\xbb\xbf \t\r\n").startswith(b"<"):
+                    return None
+                body += r.raw.read(METALINK_MAX + 1 - len(body), decode_content=True) or b""
             if len(body) > METALINK_MAX:
                 return None
             f = ET.fromstring(body).find(_METALINK_NS + "file")

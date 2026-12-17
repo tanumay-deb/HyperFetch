@@ -57,6 +57,19 @@ def test_a_metalinks_mirrors_serve_parts_and_its_sha256_is_checked(site, tmp_pat
     assert back.sha256 == t.sha256
 
 
+def test_a_metalink_that_is_the_file_itself_is_read_from_meta4(site, tmp_path):
+    """LibreOffice's MirrorBrain says metalink and sends the file itself; its
+    list is at <link>.meta4."""
+    server, data = site
+    mirror = server.url("mirror/f.bin")
+    server.metalink["f.bin"] = data + data                # "a metalink": the file
+    server.put("f.bin.meta4", _meta4(len(data), hashlib.sha256(data).hexdigest(), [mirror]))
+    t = T.DownloadTask(server.url("f.bin"), str(tmp_path / "f.bin"))
+    Downloader(t, segments=4).run()
+    assert t.status == T.COMPLETED, t.error
+    assert t.mirrors == [mirror] and t.hash_status == "ok"
+
+
 def test_a_file_that_does_not_match_the_metalinks_sha256_fails(site, tmp_path):
     server, data = site
     server.metalink["f.bin"] = _meta4(len(data), "ab" * 32, [])
