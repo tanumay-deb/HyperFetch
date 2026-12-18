@@ -52,6 +52,11 @@ def _temp_dir_in(base):
     installations pointed at one folder must not sweep each other's files."""
     import zlib
     home = os.path.normcase(os.path.abspath(app_data_dir()))
+    if store_package():
+        # the Store copy names the same app-data path as the GitHub copy (its
+        # reads go through to that folder) and %TEMP% is not virtualized:
+        # one shared folder, and each swept the other's partials
+        home += "|store"
     tag = zlib.crc32(home.encode("utf-8", "surrogatepass")) & 0xFFFFFFFF
     return os.path.join(base, "HyperFetch-%08x" % tag)
 

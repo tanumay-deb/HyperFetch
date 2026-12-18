@@ -116,6 +116,24 @@ def test_another_installations_temp_files_are_not_ours_to_remove(tmp_path, monke
     assert os.path.exists(being_copied) and os.path.exists(paused_a_month_ago)
 
 
+def test_the_store_copy_does_not_sweep_the_github_copys_files(monkeypatch):
+    """Both copies on one PC have the same app-data path (the Store package
+    reads it through to the same folder) and %TEMP% is not virtualized, so
+    they shared one temp folder. Once their lists differ, each one's start
+    took the other's partials not written for a day (sweep, 2026-12-18)."""
+    monkeypatch.setattr(utils, "_STORE", False)
+    github = utils.temp_dir()
+    paused_a_week_ago = _temp(A, 24 * 7)
+    monkeypatch.setattr(utils, "_STORE", True)
+    store = utils.temp_dir()
+
+    assert not _same(store, github)
+    assert _inside(store, tempfile.gettempdir())
+    assert utils.sweep_orphan_temps(set()) == []
+    assert os.path.exists(paused_a_week_ago)
+    assert _same(os.path.dirname(utils.temp_download_path(B)), store)
+
+
 def test_temp_files_straight_in_the_temp_folder_are_left_alone():
     """Where every HyperFetch kept them before, and the server still does:
     whose one is cannot be told, however old it is."""
