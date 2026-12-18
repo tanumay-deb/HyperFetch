@@ -261,6 +261,30 @@ def test_links_dropped_as_text_are_added_each():
     assert got == ["https://x.test/a.zip", "https://y.test/b.iso"]
 
 
+def test_only_the_links_of_a_dropped_sentence_are_added():
+    """A sentence dropped on the window became one download a word: "see
+    this file <link> thanks" made five, four of them failing (sweep,
+    2026-12-18)."""
+    _qapp()
+    from PySide6.QtCore import QMimeData
+    from gui2.app import DownloadAppV2
+    md = QMimeData()
+    md.setText("see this file https://example.test/f.zip thanks\n"
+               "and magnet:?xt=urn:btih:" + "a" * 40 + " too")
+    got, said = [], []
+    win = types.SimpleNamespace(
+        _drag_overlay=types.SimpleNamespace(hide=lambda: None),
+        _toasts=types.SimpleNamespace(show=lambda *a, **k: said.append(a[1:])),
+        _add_many=lambda urls, **k: got.extend(u for u in urls if u),
+        _add_download=lambda url, *a, **k: got.append(url))
+    DownloadAppV2.dropEvent(win, types.SimpleNamespace(mimeData=lambda: md))
+    assert got == ["https://example.test/f.zip", "magnet:?xt=urn:btih:" + "a" * 40]
+    md.setText("just some words")
+    got.clear()
+    DownloadAppV2.dropEvent(win, types.SimpleNamespace(mimeData=lambda: md))
+    assert got == [] and said and "link" in said[-1][1].lower()
+
+
 def test_every_file_on_the_command_line_is_a_target():
     """The Store package opens several .torrent files with ONE start, all of
     them as arguments (MultiSelectModel Player); only the first was taken."""

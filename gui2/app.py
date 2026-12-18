@@ -1922,8 +1922,11 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         # the files' addresses, which left out above came back as one link
         if not md.urls() and md.hasText():
             # a selection of several links, one a line, is several links: as
-            # one text it was a single address with a line break in it
-            urls = md.text().split()
+            # one text it was a single address with a line break in it; and
+            # of a sentence only its links - every word was a download
+            urls = [w for w in md.text().split() if DownloadAppV2._looks_like_url(w)]
+            if not urls:
+                self._toasts.show("info", "Not added", "No link in the dropped text")
         self._add_many(urls)
 
     # ------------------------------------------------------------- window events
