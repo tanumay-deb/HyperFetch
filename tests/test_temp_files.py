@@ -134,6 +134,34 @@ def test_the_store_copy_does_not_sweep_the_github_copys_files(monkeypatch):
     assert _same(os.path.dirname(utils.temp_download_path(B)), store)
 
 
+def test_the_store_copys_older_partials_leave_the_shared_folder(monkeypatch):
+    """Partials the Store copy made before it had a folder of its own stay in
+    the one it shared; the GitHub copy's start still swept them there. As the
+    Store copy starts they move into its own (review, 2026-12-21)."""
+    import inspect
+    from gui2.app import DownloadAppV2
+    monkeypatch.setattr(utils, "_STORE", False)
+    shared = utils.temp_dir()
+    store_made = _temp(A, 24 * 7)                     # by the Store copy, 2.8.14
+    github_made = _temp(B, 24 * 7)                    # the GitHub copy's own
+    rows = [{"id": A, "temp_path": store_made}, {"id": C, "temp_path": ""}, "junk"]
+    utils.leave_shared_temp(rows)                     # not the Store copy: nothing moves
+    assert os.path.exists(store_made) and rows[0]["temp_path"] == store_made
+
+    monkeypatch.setattr(utils, "_STORE", True)
+    utils.leave_shared_temp(rows)
+
+    moved = rows[0]["temp_path"]
+    assert _same(os.path.dirname(moved), utils.temp_dir()) and os.path.isfile(moved)
+    assert not os.path.exists(store_made) and os.path.exists(github_made)
+    monkeypatch.setattr(utils, "_STORE", False)       # the GitHub copy starts
+    assert _same(utils.temp_dir(), shared)
+    assert utils.sweep_orphan_temps(set()) == [github_made]
+    assert os.path.isfile(moved)
+    src = inspect.getsource(DownloadAppV2._load_state)
+    assert -1 < src.find("utils.leave_shared_temp(rows)") < src.find("self.queue.restore(rows)")
+
+
 def test_temp_files_straight_in_the_temp_folder_are_left_alone():
     """Where every HyperFetch kept them before, and the server still does:
     whose one is cannot be told, however old it is."""

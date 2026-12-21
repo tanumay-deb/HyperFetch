@@ -46,19 +46,42 @@ def temp_dir():
     return _temp_dir_in(INCOMPLETE_DIR or tempfile.gettempdir())
 
 
-def _temp_dir_in(base):
+def _temp_dir_in(base, store=None):
     """This installation's own folder inside `base` (see temp_dir). Also in a
     folder the user picked (INCOMPLETE_DIR, Settings -> General): two
-    installations pointed at one folder must not sweep each other's files."""
+    installations pointed at one folder must not sweep each other's files.
+    `store`: whose folder - the Store copy's or not; None = this one's."""
     import zlib
     home = os.path.normcase(os.path.abspath(app_data_dir()))
-    if store_package():
+    if store_package() if store is None else store:
         # the Store copy names the same app-data path as the GitHub copy (its
         # reads go through to that folder) and %TEMP% is not virtualized:
         # one shared folder, and each swept the other's partials
         home += "|store"
     tag = zlib.crc32(home.encode("utf-8", "surrogatepass")) & 0xFFFFFFFF
     return os.path.join(base, "HyperFetch-%08x" % tag)
+
+
+def leave_shared_temp(rows):
+    """The Store copy's partials from before it had a temp folder of its own
+    (2.8.14 used the GitHub copy's): moved into its own, where the GitHub
+    copy's start-up sweep cannot take them, and each saved row pointed there.
+    Called on the saved rows before any download runs; a rename, one drive."""
+    if not store_package():
+        return
+    for base in {tempfile.gettempdir(), INCOMPLETE_DIR} - {""}:
+        shared, own = _temp_dir_in(base, store=False), _temp_dir_in(base)
+        for row in rows:
+            p = row.get("temp_path") if isinstance(row, dict) else ""
+            if not p or os.path.normcase(os.path.dirname(p)) != os.path.normcase(shared):
+                continue
+            dst = os.path.join(own, os.path.basename(p))
+            try:
+                os.makedirs(own, exist_ok=True)
+                os.rename(p, dst)       # never over a file already there
+            except OSError:
+                continue                # gone, or in use: left where it is
+            row["temp_path"] = dst
 
 
 def existing_temp_path(task):

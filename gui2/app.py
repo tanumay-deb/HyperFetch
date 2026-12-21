@@ -389,6 +389,7 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
                                     else -1))
         # Restore lives in QueueManager so a headless server does the same
         # thing. The window only reports what happened.
+        utils.leave_shared_temp(rows)          # the Store copy's, before any runs
         _restored, skipped = self.queue.restore(rows)
         self._held_rows = bool(self.queue.tasks)   # see _save_state
         # One line that says where the list came from and how much of it
