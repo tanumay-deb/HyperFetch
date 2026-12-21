@@ -1405,8 +1405,12 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
     # ------------------------------------------------------------- actions
     @staticmethod
     def _looks_like_url(s):
-        s = (s or "").strip().lower()
-        return s.startswith(("http://", "https://", "magnet:")) or s.endswith(".torrent")
+        s = (s or "").strip()
+        low = s.lower()
+        # a .torrent only as a file on this PC: a name in a sentence, or one
+        # copied while renaming a file, is not a download
+        return (low.startswith(("http://", "https://", "magnet:"))
+                or (low.endswith(".torrent") and os.path.isfile(s)))
 
     def _open_queues(self):
         from gui2.dialogs.queues import QueueManagerDialog

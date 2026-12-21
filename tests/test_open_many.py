@@ -306,6 +306,30 @@ def test_a_link_in_a_sentence_loses_the_sentences_punctuation():
                    "https://w.test/b.7z", "https://en.test/wiki/Foo_(bar)"]
 
 
+def test_a_word_ending_in_torrent_is_a_link_only_as_a_file_here(tmp_path):
+    """"grab ubuntu.torrent from the site" added "ubuntu.torrent", a file
+    nobody has, which failed; the clipboard watcher took a .torrent name
+    copied in Explorer for a link the same way (review, 2026-12-21)."""
+    _qapp()
+    from PySide6.QtCore import QMimeData
+    from gui2.app import DownloadAppV2
+    real = tmp_path / "a.torrent"
+    real.write_bytes(b"d4:infod4:name1:aee")
+    assert not DownloadAppV2._looks_like_url("ubuntu.torrent")
+    assert DownloadAppV2._looks_like_url(str(real))
+    assert DownloadAppV2._looks_like_url("https://x.test/ubuntu.torrent")
+    md = QMimeData()
+    md.setText("grab ubuntu.torrent from the site, or %s" % real)
+    got = []
+    win = types.SimpleNamespace(
+        _drag_overlay=types.SimpleNamespace(hide=lambda: None),
+        _toasts=types.SimpleNamespace(show=lambda *a, **k: None),
+        _add_many=lambda urls, **k: got.extend(urls),
+        _add_download=lambda url, *a, **k: got.append(url))
+    DownloadAppV2.dropEvent(win, types.SimpleNamespace(mimeData=lambda: md))
+    assert got == [str(real)]
+
+
 def test_every_file_on_the_command_line_is_a_target():
     """The Store package opens several .torrent files with ONE start, all of
     them as arguments (MultiSelectModel Player); only the first was taken."""
