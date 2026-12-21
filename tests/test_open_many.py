@@ -285,6 +285,27 @@ def test_only_the_links_of_a_dropped_sentence_are_added():
     assert got == [] and said and "link" in said[-1][1].lower()
 
 
+def test_a_link_in_a_sentence_loses_the_sentences_punctuation():
+    """"get it here: <link>." was added with the full stop, and a link in
+    brackets was not added at all (review, 2026-12-21)."""
+    _qapp()
+    from PySide6.QtCore import QMimeData
+    from gui2.app import DownloadAppV2
+    md = QMimeData()
+    md.setText("get it here: https://x.test/f.zip. Or the mirror "
+               "(https://y.test/g.zip), <https://z.test/a.iso>! "
+               "\"https://w.test/b.7z\", https://en.test/wiki/Foo_(bar)")
+    got = []
+    win = types.SimpleNamespace(
+        _drag_overlay=types.SimpleNamespace(hide=lambda: None),
+        _toasts=types.SimpleNamespace(show=lambda *a, **k: None),
+        _add_many=lambda urls, **k: got.extend(urls),
+        _add_download=lambda url, *a, **k: got.append(url))
+    DownloadAppV2.dropEvent(win, types.SimpleNamespace(mimeData=lambda: md))
+    assert got == ["https://x.test/f.zip", "https://y.test/g.zip", "https://z.test/a.iso",
+                   "https://w.test/b.7z", "https://en.test/wiki/Foo_(bar)"]
+
+
 def test_every_file_on_the_command_line_is_a_target():
     """The Store package opens several .torrent files with ONE start, all of
     them as arguments (MultiSelectModel Player); only the first was taken."""

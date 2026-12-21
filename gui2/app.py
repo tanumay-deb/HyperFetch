@@ -86,6 +86,17 @@ def _display_name(url, filename=""):
     return name or utils.filename_from_url(url or "") or (url or "")[:60]
 
 
+def _unwrapped(word):
+    """A word of a sentence without what the sentence put around it - "(", a
+    full stop, quotes - keeping a ")" the word opened: "wiki/Foo_(bar)"."""
+    w = word.lstrip("(<[\"'")
+    while w and w[-1] in ".,;:!?)>]\"'":
+        if w[-1] == ")" and w.count("(") >= w.count(")"):
+            break
+        w = w[:-1]
+    return w
+
+
 SORT_KEYS = ["Added", "Name", "Size", "Progress", "Speed", "Seeds", "Peers"]
 OPEN_GATHER = 1.0    # s with no more opened files before those that came are added
 MANY_AFTER = 10.0    # s after several were added that one more joins them quietly
@@ -1924,7 +1935,8 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
             # a selection of several links, one a line, is several links: as
             # one text it was a single address with a line break in it; and
             # of a sentence only its links - every word was a download
-            urls = [w for w in md.text().split() if DownloadAppV2._looks_like_url(w)]
+            urls = [w for w in map(_unwrapped, md.text().split())
+                    if DownloadAppV2._looks_like_url(w)]
             if not urls:
                 self._toasts.show("info", "Not added", "No link in the dropped text")
         self._add_many(urls)
