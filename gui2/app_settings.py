@@ -71,7 +71,7 @@ class SettingsMixin:
             "global_speed_limit": getattr(self, "global_speed_limit", 0),
             "verify_tls": getattr(self, "verify_tls", True),
             "theme": getattr(self, "theme", "dark"),
-            "accent": next((k for k, v in palette.ACCENTS.items() if v == palette.COLORS["accent"]), "purple"),
+            "accent": palette.chosen_accent(),
             "queues": [{"name": q.name, "max_concurrent": q.max_concurrent} for q in self.queue.queues.values()],
             "scheduler_enabled": getattr(self, "scheduler_enabled", False),
             "scheduler_start": getattr(self, "scheduler_start", "02:00"),
@@ -118,7 +118,7 @@ class SettingsMixin:
         self.global_speed_limit = bps
         # what the window looks like: it is built again to show a change
         looks = (v["theme"] != self.theme
-                 or palette.ACCENTS.get(v["accent"]) != palette.COLORS["accent"]
+                 or v["accent"] != palette.chosen_accent()
                  or v.get("font_size", "Medium") != self._extras.get("font_size", "Medium"))
         self.theme = v["theme"]
         apply_theme(palette.set_theme(self.theme))

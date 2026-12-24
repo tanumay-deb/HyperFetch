@@ -1826,7 +1826,7 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
                 DownloadAppV2._create_download_task(self, *create_args)
 
     def _open_settings(self):
-        cur_accent = next((k for k, v in palette.ACCENTS.items() if v == palette.COLORS["accent"]), "purple")
+        cur_accent = palette.chosen_accent()     # not the colour painted (B35)
         dlg = SettingsDialogV2(
             self, save_dir=self.save_dir, max_concurrent=self.max_concurrent,
             segments=self.segments, verify_tls=self.verify_tls, pair_token=self.pair_token,

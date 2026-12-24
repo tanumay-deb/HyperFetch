@@ -60,3 +60,26 @@ def test_a_cards_bar_takes_its_colour_as_it_paints(monkeypatch):
     monkeypatch.setitem(P.COLORS, "warning", "#123456")       # a theme set after import
     card.update_task(t, 0.0)
     assert "#123456" in card.bar.styleSheet()
+
+
+def test_the_chosen_accent_outlives_a_contrast_theme(monkeypatch):
+    """Under a contrast theme the painted accent is the theme's highlight, and
+    every save looked the chosen one up by that colour, found none and wrote
+    "purple" over it: green was lost after one session with a contrast theme
+    (B35)."""
+    import inspect
+    from gui2.app import DownloadAppV2
+    from gui2.app_settings import SettingsMixin
+    try:
+        P.set_accent("green")
+        monkeypatch.setattr(P, "high_contrast", lambda: BLACK_THEME)
+        P.set_theme("dark")
+        P.set_accent(P.COLORS["accent"])          # what a settings apply does with it
+        assert P.chosen_accent() == "green"
+        P.set_accent("orange")                    # picked while the contrast theme is on
+        assert P.chosen_accent() == "orange" and P.COLORS["accent"] == "#1aebff"
+    finally:
+        monkeypatch.setattr(P, "high_contrast", lambda: None)
+        P.set_theme("dark"); P.set_accent("purple")
+    assert '"accent": palette.chosen_accent()' in inspect.getsource(SettingsMixin._save_settings)
+    assert "palette.chosen_accent()" in inspect.getsource(DownloadAppV2._open_settings)

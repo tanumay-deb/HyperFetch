@@ -61,6 +61,9 @@ LIGHT = {
 COLORS = dict(DARK)
 _THEME = "dark"
 _HC = False          # a Windows contrast theme is on: its colours, not ours
+# the accent the user picked (an ACCENTS key): a contrast theme paints its own,
+# and a save that looked the pick up by the painted colour wrote "purple" (B35)
+_CHOSEN = "purple"
 
 # ---- design tokens (use instead of scattered magic numbers) ----
 RADIUS_SM, RADIUS_MD, RADIUS_LG = 6, 9, 12          # corner rounding scale
@@ -156,8 +159,18 @@ def active_theme():
     return _THEME
 
 
+def chosen_accent():
+    """The accent the user picked, whatever is painted now (B35)."""
+    return _CHOSEN
+
+
 def set_accent(key_or_hex):
     """Set the accent colour by ACCENTS key (e.g. 'green') or a raw hex."""
+    global _CHOSEN
+    key = (key_or_hex if key_or_hex in ACCENTS
+           else next((k for k, v in ACCENTS.items() if v == key_or_hex), None))
+    if key:
+        _CHOSEN = key                   # kept under a contrast theme too
     if _HC:
         return COLORS["accent"]         # the contrast theme's highlight stays
     hexv = ACCENTS.get(key_or_hex, key_or_hex)
