@@ -147,7 +147,7 @@ class ShortcutsMixin:
         depending on where you clicked it.
         """
         ts = [t for t in (ts or []) if t]
-        if not ts:
+        if not ts or self._still_moving(ts):
             return
 
         finished = sum(1 for t in ts if t.status in (T.COMPLETED, T.ERROR, T.CANCELLED))

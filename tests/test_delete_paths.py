@@ -144,6 +144,8 @@ def _window(remove_task=lambda t: None):
     win._toasts.show = lambda *a, **k: win._toasts.said.append(a)
     win._delete_files = lambda jobs: S._delete_files(win, jobs)
     win._finish_deletes = lambda: S._finish_deletes(win)
+    from gui2.app_actions import ActionsMixin
+    win._still_moving = lambda ts: ActionsMixin._still_moving(win, ts)
     return win
 
 

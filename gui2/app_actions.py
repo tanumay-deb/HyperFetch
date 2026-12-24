@@ -384,10 +384,23 @@ class ActionsMixin:
         self._save_state()
         self._toasts.show("success", "Moved", t.filename)
 
+    def _still_moving(self, ts):
+        """True, said in a toast, when Move to... is copying any of these: a
+        run started then (Restart, Force Recheck) wrote into files the move
+        would delete, and Delete left the moved copy behind (B28)."""
+        moving = [t for t in ts if getattr(t, "moving", False)]
+        if moving:
+            self._toasts.show("info", "Moving",
+                              "%s is being moved - wait, or Cancel move first"
+                              % (moving[0].filename or "The download"))
+        return bool(moving)
+
     def _restart_task(self, t):
         """Re-download from byte 0. Only offered on non-running tasks so we
         never race a live worker over the temp file."""
         if t.status in (T.DOWNLOADING, T.QUEUED):
+            return
+        if self._still_moving([t]):
             return
         t.reset_progress()
         self.queue.add_task(t)
@@ -471,6 +484,8 @@ class ActionsMixin:
         by a bad disk or a half-written file costs minutes instead of the whole
         download again.
         """
+        if self._still_moving([t]):
+            return
         t.force_recheck = True
         t.error = ""
         t.log_event("Force recheck requested")
