@@ -221,20 +221,20 @@ def test_a_magnet_found_to_be_private_restarts_without_the_public_trackers(tmp_p
 
 
 def test_a_magnet_known_to_be_private_never_gets_them_at_all(tmp_path, monkeypatch):
-    """Its metadata is on disk from an earlier run, so the very first add says so."""
+    """Its metadata is on disk from an earlier run, so the very first add says
+    so - as that metadata, not as a bare magnet: aria2 takes a bare magnet for
+    public until the metadata comes, and looks that up on the DHT (B19)."""
     monkeypatch.setattr(utils, "app_data_dir", lambda: str(tmp_path / "appdata"))
     make_torrent(os.path.join(torrent.metadata_dir(), IH + ".torrent"),
                  "film.mkv", length=500, private=True)
     t = _magnet_task(tmp_path)
     t.sort_base = ""
-    d = _Daemon([{"status": "complete", "followedBy": ["held"],
-                  "files": [{"path": "[METADATA]abc"}]},
-                 _done(str(tmp_path / "film.mkv"))])
+    d = _Daemon([_done(str(tmp_path / "film.mkv"))])
     _start(t, d, tmp_path, monkeypatch)
-    assert [k for k, _ in d.added] == ["magnet"]
+    assert [k for k, _ in d.added] == ["torrent"]
     opts = d.added[0][1]
     assert opts["bt-tracker"] == "" and "bt-exclude-tracker" in opts
-    assert d.did("aria2.unpause", "held"), "already added right: nothing to add again"
+    assert "pause-metadata" not in opts, "no metadata to wait for"
 
 
 def test_a_magnet_whose_metadata_is_known_starts_in_its_category_folder(tmp_path, monkeypatch):

@@ -2393,6 +2393,17 @@ class TorrentDownloader:
                 # are asked - the .torrent itself is left as it is
                 data = with_trackers_first(data, extra)
             return self._add_torrent(d, data, opts)
+        meta = self._known_metadata() if is_magnet(self.t.url) else ""
+        if meta and os.path.isfile(meta) and is_private_torrent(meta):
+            # a private magnet known to be one goes in as its metadata: as a
+            # bare magnet aria2 took it for public until the metadata came, and
+            # looked that up on the DHT - a private infohash and this PC's port
+            # announced after every restart (BEP 27; B19). A public one stays a
+            # magnet: the trackers added to it since are in the magnet.
+            with open(meta, "rb") as f:
+                data = f.read()
+            return self._add_torrent(d, data, {k: v for k, v in opts.items()
+                                               if k != "pause-metadata"})
         return d.call("aria2.addUri", [self.t.url], opts)
 
     def _torrent_file(self):
