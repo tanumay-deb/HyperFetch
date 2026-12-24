@@ -52,8 +52,43 @@ def test_a_running_torrent_is_told_immediately(monkeypatch):
     monkeypatch.setattr(aria2d, "DAEMON", _D())
     q.change_torrent_files(t.id, "2,4")
     assert t.selected_files == "2,4"
-    assert sent and sent[0][0] == "aria2.changeOption"
+    assert _soon(lambda: sent), "aria2 was never told"     # off the window's thread (B32)
+    assert sent[0][0] == "aria2.changeOption"
     assert sent[0][1][1] == {"select-file": "2,4"}
+
+
+def _soon(cond, timeout=5.0):
+    import time
+    end = time.monotonic() + timeout
+    while not cond() and time.monotonic() < end:
+        time.sleep(0.02)
+    return cond()
+
+
+def test_a_busy_engine_never_holds_the_window(monkeypatch):
+    """The Files tab's tick ran on the window's thread and waited for aria2 -
+    up to 15 s a call, more behind the daemon's lock: a torrent hash-checking
+    froze the window when a file of another was unticked (B32). Two quick
+    ticks still leave aria2 with the newer choice."""
+    import time
+    t = _task()
+    t.gid = "livegid"
+    q = _q_with(t)
+    sent = []
+
+    class _Slow:
+        def call(self, method, *params, **kw):
+            time.sleep(0.5)
+            sent.append(params[1]["select-file"])
+            return {}
+
+    monkeypatch.setattr(aria2d, "DAEMON", _Slow())
+    began = time.monotonic()
+    q.change_torrent_files(t.id, "1,2")
+    q.change_torrent_files(t.id, "2")
+    assert time.monotonic() - began < 0.3, "the window waited for aria2"
+    assert _soon(lambda: len(sent) == 2)
+    assert sent[-1] == "2", "an older choice reached aria2 last: %r" % sent
 
 
 def test_the_choice_is_re_applied_on_the_next_start(tmp_path, monkeypatch):

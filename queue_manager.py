@@ -16,6 +16,7 @@ from downloader import Downloader
 import torrent as _torrent
 
 log = logging.getLogger("hyperfetch.queue")
+_select_lock = threading.Lock()   # change_torrent_files: one select-file at a time (B32)
 
 
 
@@ -360,12 +361,20 @@ class QueueManager:
                 return
         if not gid:
             return                       # applied by _rpc_add when it next runs
-        try:
-            import aria2d
-            aria2d.DAEMON.call("aria2.changeOption", gid,
-                               {"select-file": indices_str})
-        except Exception as e:
-            log.warning("failed to change select-file for %s: %s", task_id, e)
+
+        def tell():
+            # off the caller's thread: the drawer's tick is the window's, and
+            # a busy aria2 takes up to 15 s a call, more behind the daemon's
+            # lock - the window froze (B32). One at a time, each sending the
+            # newest choice, so two quick ticks cannot land out of order.
+            with _select_lock:
+                try:
+                    import aria2d
+                    aria2d.DAEMON.call("aria2.changeOption", gid,
+                                       {"select-file": task.selected_files})
+                except Exception as e:
+                    log.warning("failed to change select-file for %s: %s", task_id, e)
+        threading.Thread(target=tell, name="aria2-select", daemon=True).start()
 
     def move_to_queue(self, task, qname):
         """Re-assign a task to a different queue and wake the scheduler.
