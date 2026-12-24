@@ -1322,8 +1322,11 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         dlg.activateWindow()
 
     def _scrape_enabled(self):
-        """The Settings -> Torrents switch, read on each of the scout's rounds."""
-        return bool(self._extras.get("scrape_trackers", True))
+        """The Settings -> Torrents switch, read on each of the scout's rounds.
+        Off too while torrents are held for a proxy aria2 cannot use: the
+        scrapes went straight from this address with each held torrent's
+        infohash (B40)."""
+        return bool(self._extras.get("scrape_trackers", True)) and not _torrent.proxy_refused()
 
     def _naming_enabled(self):
         """Settings -> Downloads -> "Name videos while they wait", read on each
