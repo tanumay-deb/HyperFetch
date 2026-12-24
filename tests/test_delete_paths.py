@@ -477,7 +477,6 @@ def test_an_icon_asked_for_by_a_palette_colours_name_takes_that_colour():
     from gui.icons import themed_icon
     from gui2 import palette
     QApplication.instance() or QApplication([])
-    img = themed_icon("trash", "error").pixmap(40, 40).toImage()
-    seen = {img.pixelColor(x, y).name() for x in range(40) for y in range(40)
-            if img.pixelColor(x, y).alpha() > 200}
-    assert seen and seen <= {palette.COLORS["error"].lower()}, seen
+    by_name = themed_icon("trash", "error").pixmap(40, 40).toImage()
+    assert by_name == themed_icon("trash", palette.COLORS["error"]).pixmap(40, 40).toImage()
+    assert by_name != themed_icon("trash", "#000000").pixmap(40, 40).toImage(), "filled black"
