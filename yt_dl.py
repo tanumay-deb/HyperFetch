@@ -1113,6 +1113,12 @@ class YtDlpDownloader:
             with yt_dlp.YoutubeDL(o) as ydl:
                 self._take_over_plain_files(ydl)
                 info = ydl.extract_info(self.t.url, download=True)
+                # where yt-dlp wrote it: the free name (_free_name) went into
+                # the copy it downloaded from, not into what it returns, and
+                # the title's name is the other video's file (B14)
+                wrote = ((info or {}).get("requested_downloads") or [{}])[-1].get("filepath")
+                if wrote:
+                    return wrote
                 try:
                     return ydl.prepare_filename(_named(self.t, info))
                 except Exception:

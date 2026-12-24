@@ -589,3 +589,25 @@ def test_with_the_real_ytdlp_two_videos_of_one_title_at_once_are_two_files(
     assert open(ta.save_path, "rb").read() == a
     assert open(tb.save_path, "rb").read() == b
     assert len(os.listdir(out)) == 2, os.listdir(out)
+
+
+def test_with_the_real_ytdlp_a_second_video_yt_dlp_fetches_itself_is_its_own(
+        real_ytdlp, video_page, media_server, make_payload, tmp_path, queue):
+    """The free name went into the copy of the video's info yt-dlp downloads
+    from, not into what extract_info returns: the run read its name back
+    from that as the title's, the other video's file, and took it since it
+    was there - Open played the other video, Delete from disk removed it
+    (B14). The engine's own fetch (segments=4) hid it."""
+    out = tmp_path / "dl"
+    a = media_server.put("media/a.mp4", make_payload(SIZE), etag='"a"')
+    b = media_server.put("media/b.mp4", make_payload(SIZE)[::-1], etag='"b"')
+    ta = _page_task(video_page("/watch/a", media_server.url("media/a.mp4")), out, queue)
+    Downloader(ta, segments=1).run()
+    assert ta.status == T.COMPLETED, ta.error
+    tb = _page_task(video_page("/watch/b", media_server.url("media/b.mp4")), out, queue)
+    Downloader(tb, segments=1).run()
+
+    assert tb.status == T.COMPLETED, tb.error
+    assert tb.save_path != ta.save_path
+    assert open(ta.save_path, "rb").read() == a
+    assert open(tb.save_path, "rb").read() == b
