@@ -1,6 +1,6 @@
 # Privacy Policy — HyperFetch
 
-**Last updated: 17 December 2026.** The same policy is published at
+**Last updated: 24 December 2026.** The same policy is published at
 <https://tanumay-deb.github.io/HyperFetch/privacy.html>.
 
 HyperFetch is a desktop download accelerator plus a companion browser
@@ -96,7 +96,8 @@ It connects to:
 - **Cloudflare's DNS** (`cloudflare-dns.com`) — when your internet provider's
   DNS answers a site with a block page, the application looks that one site's
   name up there ("Get past provider blocks", on by default). With "DNS over
-  HTTPS" switched on, every lookup goes there.
+  HTTPS" switched on, every lookup goes there; with both switched on, your
+  provider's DNS is asked as well, to find the sites it blocks.
 - **GitHub**, to ask what the newest version is: when the application starts
   and once a day while it runs (Settings → General → "Check for updates
   automatically", on by default), and when you press Check for Updates. The

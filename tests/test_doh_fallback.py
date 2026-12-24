@@ -163,3 +163,31 @@ def test_a_hosts_file_block_is_respected(monkeypatch):
     doh.set_auto(True)
     assert socket.getaddrinfo("ads.test", 443)[0][4] == ("0.0.0.0", 443)
     assert socket.getaddrinfo("local.test", 443)[0][4] == ("127.0.0.1", 443)
+
+
+def test_with_secure_dns_on_too_a_blocked_site_still_goes_through_the_relay(monkeypatch, relay):
+    """With "DNS over HTTPS" on, its answer came first and the relay was only
+    for "auto and not DoH": a blocked site was connected to straight, and the
+    provider reset about half of those handshakes (B37)."""
+    monkeypatch.setattr(doh, "_real_getaddrinfo", system({"blocked.test": BLOCK,
+                                                           "open.test": REAL}))
+    monkeypatch.setattr(doh, "_resolve", lambda host: [REAL])
+    doh.set_auto(True)
+    doh.enable(True)
+    got = socket.getaddrinfo("blocked.test", 443, 0, socket.SOCK_STREAM)
+    assert [r[4] for r in got] == [RELAY]
+    assert relay == [("blocked.test", 443, [REAL])]
+    got = socket.getaddrinfo("open.test", 443, 0, socket.SOCK_STREAM)
+    assert [r[4] for r in got] == [(REAL, 443)], "an open site is connected to straight"
+    got = socket.getaddrinfo("blocked.test", 53, 0, socket.SOCK_DGRAM)
+    assert [r[4] for r in got] == [(REAL, 53)], "not a TCP connection: the real address"
+
+
+def test_with_secure_dns_alone_nothing_asks_the_system(monkeypatch, relay):
+    asked = []
+    monkeypatch.setattr(doh, "_real_getaddrinfo",
+                        lambda *a, **k: asked.append(a) or system({"x.test": REAL})(*a, **k))
+    monkeypatch.setattr(doh, "_resolve", lambda host: [REAL])
+    doh.enable(True)
+    socket.getaddrinfo("x.test", 443, 0, socket.SOCK_STREAM)
+    assert asked == []

@@ -117,24 +117,42 @@ def _is_block_page(results):
     return bool(ips) and ips <= BLOCK_PAGES
 
 
+def _relayed(host, tcp_port, ips, ips6, proto):
+    import unblock
+    relay = unblock.address_for(host, tcp_port, list(ips6) + list(ips))
+    return [(socket.AF_INET, socket.SOCK_STREAM, proto or socket.IPPROTO_TCP, "", relay)]
+
+
 def _doh_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
     askable = (host and host != _DOH_HOST and not _is_ip(host)
                and family in (0, socket.AF_INET))
+    tcp_port = _tcp_port(port, type)
     if _enabled and askable:
         ips = _resolve(host)
         if ips:
+            if _auto and tcp_port:
+                # "Get past provider blocks" too: a blocked site still needs
+                # the relay - the provider resets about half of the handshakes
+                # made straight to its real address (unblock.py), and with
+                # secure DNS on it was connected to straight (B37). Asking the
+                # system tells the provider little: it reads every site's name
+                # in the handshake anyway.
+                try:
+                    blocked = _is_block_page(
+                        _real_getaddrinfo(host, port, family, type, proto, flags))
+                except OSError:
+                    blocked = False
+                if blocked:
+                    log.info("%s is blocked by the provider; through the relay", host)
+                    return _relayed(host, tcp_port, ips, _resolve6(host) or [], proto)
             return _entries(ips, port, type, proto)
     results = _real_getaddrinfo(host, port, family, type, proto, flags)
     if _auto and not _enabled and askable and _is_block_page(results):
         ips, ips6 = _resolve(host) or [], _resolve6(host) or []
         if ips or ips6:
             log.info("%s is blocked by the provider's DNS; using secure DNS for it", host)
-            tcp_port = _tcp_port(port, type)
             if tcp_port:
-                import unblock
-                relay = unblock.address_for(host, tcp_port, list(ips6) + list(ips))
-                return [(socket.AF_INET, socket.SOCK_STREAM,
-                         proto or socket.IPPROTO_TCP, "", relay)]
+                return _relayed(host, tcp_port, ips, ips6, proto)
             if ips:
                 return _entries(ips, port, type, proto)
         else:
