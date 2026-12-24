@@ -677,3 +677,31 @@ def test_with_the_real_ytdlp_a_paused_videos_leftovers_are_not_anothers(
     Downloader(ta, segments=1).run()
     assert ta.status == T.COMPLETED, ta.error
     assert open(ta.save_path, "rb").read() == a
+
+
+def test_with_the_real_ytdlp_a_paused_video_written_elsewhere_still_goes_home(
+        real_ytdlp, video_page, media_server, make_payload, tmp_path, queue, monkeypatch):
+    """The segmented engine's fetch pointed the task at the unfinished folder
+    and left it there after a pause; the next run took that for home and the
+    video finished in the unfinished folder as "Title (1) (1)" (B22)."""
+    from test_ytdlp_parallel import _start, _wait_for
+    unfinished = tmp_path / "unfinished"
+    monkeypatch.setattr(utils, "INCOMPLETE_DIR", str(unfinished))
+    out = tmp_path / "dl"
+    data = media_server.put("media/v.mp4", make_payload(SIZE), etag='"v"')
+    t = _page_task(video_page("/watch/v", media_server.url("media/v.mp4")), out, queue)
+    media_server.rate = 1024 * 1024
+    th = _start(t, segments=4)                  # the engine fetches it in ranges
+    assert _wait_for(lambda: t.downloaded >= SIZE // 4), "never got going"
+    t.request_pause()
+    th.join(10)
+    assert t.status == T.PAUSED, t.error
+    assert os.path.dirname(t.save_path) == str(out), "points into the unfinished folder"
+    media_server.rate = 0
+    t.clear_pause()
+    Downloader(t, segments=4).run()
+
+    assert t.status == T.COMPLETED, t.error
+    assert os.path.dirname(t.save_path) == str(out)
+    assert t.filename == TITLE + " (1).mp4"     # the generic extractor's title
+    assert open(t.save_path, "rb").read() == data

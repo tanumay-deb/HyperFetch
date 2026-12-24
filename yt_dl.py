@@ -1041,13 +1041,20 @@ class YtDlpDownloader:
             return False     # a host rule or Max Connections says one connection
         before = self.t.save_path, self.t.filename
         self.t.save_path, self.t.filename = name, os.path.basename(name)
-        if not eng.run_media():
+        try:
+            ran = eng.run_media()
+            wrote = self.t.save_path
+        finally:
+            # the engine needs yt-dlp's name only while it runs: left on the
+            # task after a pause, the next run took the unfinished folder for
+            # home, and the video finished there as "Title (1) (1)" (B22)
             self.t.save_path, self.t.filename = before
+        if not ran:
             self.t.log_event("The video's link would not be fetched in parallel "
                              "ranges; yt-dlp downloads it itself")
             return False
         if eng.media_done:
-            self._fetched = self.t.save_path
+            self._fetched = wrote
             return True
         if self.t.pause_requested or self.t.cancel_requested:
             raise _Abort()
