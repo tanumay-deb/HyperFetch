@@ -113,6 +113,7 @@ class PageBuilderMixin:
         widget.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Preferred)
         r.addWidget(widget, 0, Qt.AlignRight | Qt.AlignVCenter)
         layout.addWidget(rw)
+        return rw
 
     def _row_more(self, layout, label, desc, inner):
         """A second line of controls for the row `label` (its time window,
@@ -180,7 +181,9 @@ class PageBuilderMixin:
         f, g = self._card()
         self.dir_lbl = QLabel(save_dir); self.dir_lbl.setStyleSheet(f"color:{COLORS['muted']};background:transparent;")
         browse = QPushButton("Change…"); browse.clicked.connect(self._browse)
-        self._row(g, "Default Download Folder", save_dir, browse)
+        row = self._row(g, "Default Download Folder", save_dir, browse)
+        # the row's description is the folder: Change… updates it too (B46)
+        self._dir_shown = row.findChildren(QLabel)[1]
         # unfinished downloads somewhere else, finished ones moved to their
         # folder (utils.INCOMPLETE_DIR)
         self.incomplete_dir = ex.get("incomplete_dir", "") or ""
@@ -893,6 +896,7 @@ class PageBuilderMixin:
         d = QFileDialog.getExistingDirectory(self, "Default download folder", self.dir_lbl.text())
         if d:
             self.dir_lbl.setText(d)
+            self._dir_shown.setText(d)
 
     def _config_proxy(self):
         from PySide6.QtWidgets import QInputDialog
