@@ -23,7 +23,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function makeEnv({ online = true, port = 21456, reply = 'ok', delayMs = 0,
                    hang = false, patchSource = null, firefox = false,
                    pairRefused = false, requireToken = false,
-                   pairAnswer = 'unavailable', stranger = 0, cancelFails = false } = {}) {
+                   pairAnswer = 'unavailable', stranger = 0, cancelFails = false,
+                   asyncStorage = false } = {}) {
   const state = {
     stored: { token: 'tok', enabled: true },
     posts: [],           // download POSTs that reached the "app"
@@ -117,14 +118,22 @@ function makeEnv({ online = true, port = 21456, reply = 'ok', delayMs = 0,
       },
       storage: {
         local: {
+          // asyncStorage: answer later, as the browser does - a read and
+          // the write after it are then not one step
           get: (defs, cb) => {
-            const out = {};
-            for (const k of Object.keys(defs)) {
-              out[k] = k in state.stored ? state.stored[k] : defs[k];
-            }
-            cb(out);
+            const answer = () => {
+              const out = {};
+              for (const k of Object.keys(defs)) {
+                out[k] = k in state.stored ? state.stored[k] : defs[k];
+              }
+              cb(out);
+            };
+            asyncStorage ? setTimeout(answer, 1) : answer();
           },
-          set: (o, cb) => { Object.assign(state.stored, o); cb && cb(); },
+          set: (o, cb) => {
+            const write = () => { Object.assign(state.stored, o); cb && cb(); };
+            asyncStorage ? setTimeout(write, 1) : write();
+          },
           remove: (k, cb) => { delete state.stored[k]; cb && cb(); },
         },
         onChanged: { addListener: () => {} },
@@ -222,6 +231,22 @@ function capture(state, item) {
       'held downloads were not replayed');
     assert.strictEqual(held(state).length, 0, 'the queue was not cleared');
     console.log('  ok  held downloads replay when the app returns');
+  }
+
+  // ---- downloads held together are all kept --------------------------------
+  // Each hold read the list and wrote it back with its own item: holds that
+  // overlapped all read the same old list, and the last write won - 20 links
+  // sent from the grab panel with the app closed left about one (B25).
+  {
+    const { ctx, state } = makeEnv({ online: false, asyncStorage: true });
+    await wait(10);
+    for (let i = 0; i < 20; i++) ctx.sendToApp(`https://x/${i}.zip`, `${i}.zip`, '', () => {});
+    await wait(1500);
+    assert.strictEqual(held(state).length, 20, `kept ${held(state).length} of 20`);
+    ctx.flushPending();              // still offline: every replay is held again
+    await wait(1500);
+    assert.strictEqual(held(state).length, 20, `a failed replay kept ${held(state).length} of 20`);
+    console.log('  ok  downloads held together are all kept');
   }
 
   // ---- a failed replay is kept, not lost -----------------------------------

@@ -237,34 +237,52 @@ const PENDING_TTL_MS = 60 * 60 * 1000;
 const fresh = (p) => Date.now() - (p.at || 0) < PENDING_TTL_MS;
 let flushing = false;
 
+// Every change to the held list, one at a time: a change reads the list and
+// writes it back, and two that overlapped both read the old list - the last
+// write won, and 20 links sent with the app closed left about one (B25).
+let pendingChain = Promise.resolve();
+function changePending(change) {
+  pendingChain = pendingChain.then(() => new Promise((resolve) => {
+    chrome.storage.local.get({ [PENDING_KEY]: [] }, (v) => {
+      let next;
+      try {
+        next = change(v[PENDING_KEY] || []);
+      } catch (e) {
+        console.warn('[HyperFetch] held list:', e);
+      }
+      if (next === undefined) { resolve(); return; }
+      chrome.storage.local.set({ [PENDING_KEY]: next }, () => { ignoreErr(); resolve(); });
+    });
+  }));
+  return pendingChain;
+}
+
 function holdPending(item) {
-  chrome.storage.local.get({ [PENDING_KEY]: [] }, (v) => {
-    const list = (v[PENDING_KEY] || [])
-      .filter((p) => p.url !== item.url && fresh(p));
+  changePending((stored) => {
+    const list = stored.filter((p) => p.url !== item.url && fresh(p));
     // A replay that failed keeps the age it already had. Re-stamping it would
     // let an expired link live for as long as the app kept blinking.
     list.push({ ...item, at: item.at || Date.now() });
     // keep the NEWEST on overflow: an old queued click is the one the user has
     // most likely forgotten about
-    chrome.storage.local.set(
-      { [PENDING_KEY]: list.slice(-PENDING_MAX) }, ignoreErr);
+    return list.slice(-PENDING_MAX);
   });
 }
 
 function flushPending() {
   if (flushing) return;              // one drain at a time, or a replay that
   flushing = true;                   // fails re-queues into its own retry
-  chrome.storage.local.get({ [PENDING_KEY]: [] }, (v) => {
-    const stored = v[PENDING_KEY] || [];
-    if (!stored.length) { flushing = false; return; }
-    const list = stored.filter(fresh);   // expired ones are dropped unsent
-    // clear FIRST: each replay goes back through sendToApp, which re-holds it
-    // if the app has gone away again mid-drain
-    chrome.storage.local.set({ [PENDING_KEY]: [] }, () => {
-      list.forEach((p) => sendToApp(p.url, p.filename, p.referrer,
-                                    () => {}, { ...p.extra, heldAt: p.at, storeId: p.storeId }));
-      flushing = false;
-    });
+  let list = [];
+  // clear FIRST: each replay goes back through sendToApp, which re-holds it
+  // if the app has gone away again mid-drain
+  changePending((stored) => {
+    if (!stored.length) return undefined;
+    list = stored.filter(fresh);     // expired ones are dropped unsent
+    return [];
+  }).then(() => {
+    list.forEach((p) => sendToApp(p.url, p.filename, p.referrer,
+                                  () => {}, { ...p.extra, heldAt: p.at, storeId: p.storeId }));
+    flushing = false;
   });
 }
 
