@@ -191,6 +191,7 @@ def test_a_paused_download_does_not_block_it_forever(monkeypatch):
         def show(self): pass
         def raise_(self): pass
         def activateWindow(self): pass
+        def deleteLater(self): pass
 
     import types as _t
 
@@ -293,6 +294,7 @@ def test_the_apps_own_update_neither_arms_nor_holds_back_the_countdown(monkeypat
         def show(self): pass
         def raise_(self): pass
         def activateWindow(self): pass
+        def deleteLater(self): pass
 
     monkeypatch.setattr("gui2.dialogs.shutdown.ShutdownDialog", _Dlg)
     cls._maybe_power_off(stub, "Shut down PC")

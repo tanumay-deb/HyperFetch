@@ -1246,6 +1246,9 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
                     dlg.finished.connect(
                         lambda *_, d=dlg: self._remember_skip_complete(d))
                     dlg.finished.connect(lambda *_: setattr(self, "_complete_dlg", None))
+                    # gone once closed: kept, each finished download left a
+                    # hidden dialog under the window for the session (B44)
+                    dlg.finished.connect(dlg.deleteLater)
                     dlg.show()
             elif t.status == T.ERROR and t.id not in self._errored_seen:
                 if wc != "Do nothing":
@@ -1314,6 +1317,7 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         dlg = ShutdownDialog(self, action=action)
         self._power_dlg = dlg
         dlg.finished.connect(lambda *_: setattr(self, "_power_dlg", None))
+        dlg.finished.connect(dlg.deleteLater)            # gone once closed (B44)
         # raise it above a minimised/tray'd window — an invisible countdown is
         # exactly the thing this dialog exists to prevent
         self._show_from_tray()

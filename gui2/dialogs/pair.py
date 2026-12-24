@@ -74,6 +74,7 @@ def show_next(parent, requests):
     dlg = PairDialog(parent, code)
     dlg.accepted.connect(lambda: requests.decide(origin, True))
     dlg.rejected.connect(lambda: requests.decide(origin, False))
+    dlg.finished.connect(dlg.deleteLater)        # gone once answered (B44)
     dlg.show()
     dlg.raise_()
     dlg.activateWindow()
