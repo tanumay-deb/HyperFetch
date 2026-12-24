@@ -1277,8 +1277,10 @@ def user_download_dir(base_dir, username):
     # Belt and braces: the join must not have escaped base_dir.
     if os.path.realpath(d) != os.path.realpath(os.path.join(base_dir, name)):
         raise ValueError("username escaped the download folder: %r" % username)
-    root = os.path.realpath(base_dir)
-    if not os.path.realpath(d).startswith(root + os.sep):
+    # a drive root's real path ends in a separator already ("D:\\"): with one
+    # more, no folder under it matched and every account was refused (B39)
+    root = os.path.realpath(base_dir).rstrip("\\/") + os.sep
+    if not os.path.realpath(d).startswith(root):
         raise ValueError("username escaped the download folder: %r" % username)
     os.makedirs(d, exist_ok=True)
     return d
