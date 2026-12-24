@@ -165,6 +165,7 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         # The server records the asking; refresh() puts the question.
         self.pair_requests = pairing.PairRequests(
             os.path.join(utils.app_data_dir(), "paired_browsers.json"))
+        self.pair_requests.on_new_token.append(self._token_changed)   # Forget (B23)
         self._pair_dlg = None
         self._added_notifier = AddedNotifier()   # "Download added" notifications
         self._yield_notifier = YieldNotifier()   # a torrent gave its slot back
@@ -1373,6 +1374,10 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         if getattr(self, "_opened", None) and time.monotonic() - self._opened_at >= OPEN_GATHER:
             got, self._opened = self._opened, []
             self._add_many(got, flash=True)
+
+    def _token_changed(self, tok):
+        """Forget made a new pairing token: Settings and Welcome show this one."""
+        self.pair_token = tok
 
     def _open_at_start(self, target):
         """The file or magnet the app was started with goes the way of the

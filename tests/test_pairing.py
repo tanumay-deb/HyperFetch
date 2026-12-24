@@ -195,3 +195,28 @@ def test_pair_still_serves_only_the_store_listings(requests_):
     requests_.decide(FF, True)
     r = _client(requests_).get("/pair", headers={"Origin": FF})
     assert r.status_code == 403
+
+
+def test_forgetting_takes_the_token_back_from_an_install_that_holds_it(tmp_path, clock,
+                                                                       monkeypatch):
+    """Forget emptied the list, but the token never changed and every route
+    checks only the token: an allowed Firefox install kept it, never got a
+    401, never asked again - while Settings read "None paired" (B23)."""
+    import utils
+    monkeypatch.setattr(utils, "app_data_dir", lambda: str(tmp_path))
+    old = utils.get_or_create_token()
+    pr = pairing.PairRequests(str(tmp_path / "paired_browsers.json"), clock=clock)
+    c = create_app(_FakeQueue(), str(tmp_path), token=old, pair_requests=pr).test_client()
+    pr.decide(FF, True)
+    told = []
+    pr.on_new_token.append(told.append)
+    assert c.post("/focus", json={"token": old}).status_code == 200
+
+    pr.forget_all()
+
+    assert c.post("/focus", json={"token": old}).status_code == 401
+    new = utils.get_or_create_token()
+    assert new != old and told == [new]
+    assert c.post("/focus", json={"token": new}).status_code == 200
+    asked = c.post("/pair/request", json={"code": "4821"}, headers={"Origin": FF})
+    assert asked.get_json().get("status") == "pending", "it has to ask again"

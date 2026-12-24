@@ -46,6 +46,8 @@ class PairRequests:
         self._pending = {}        # origin -> {"code": str, "at": last time it asked}
         self._denied = {}         # origin -> time the refusal runs out
         self._prompts = deque()   # origins waiting for the window to ask about
+        # told the new token when forget_all makes one: the server, the window
+        self.on_new_token = []
 
     def _load(self):
         data = utils.load_json(self._path, {})
@@ -107,12 +109,20 @@ class PairRequests:
                 self._denied[origin] = self._clock() + DENY_COOLDOWN
 
     def forget_all(self):
-        """Unpair every Firefox install. Returns how many there were."""
+        """Unpair every Firefox install. Returns how many there were.
+
+        With a new token: an allowed install holds the old one, and every
+        route checks only the token - it never got a 401 and never asked
+        again (B23). Chrome and Edge pair again by themselves on the 401."""
         with self._lock:
             n = len(self._trusted)
             self._trusted.clear()
             self._save()
-            return n
+        if n:
+            tok = utils.new_token()
+            for tell in list(self.on_new_token):
+                tell(tok)
+        return n
 
     def count(self):
         with self._lock:

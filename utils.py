@@ -826,7 +826,16 @@ def get_or_create_token(retries=6, delay=0.2):
                           "to re-pair", e)
                 break
             time.sleep(delay)
+    return _mint_token(path)
 
+
+def new_token():
+    """A new pairing token, saved in place of the old one: whoever held that
+    has to pair again (pairing.PairRequests.forget_all, B23)."""
+    return _mint_token(os.path.join(app_data_dir(), "pair_token"))
+
+
+def _mint_token(path):
     tok = secrets.token_urlsafe(24)
     try:
         with open(path, "w", encoding="utf-8") as f:

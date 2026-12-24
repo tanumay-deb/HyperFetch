@@ -79,4 +79,9 @@ def test_settings_can_forget_the_paired_installs(qapp, tmp_path):
     assert r.count() == 0
     assert forget[0].text() == "None paired" and not forget[0].isEnabled()
     assert r.request(FF, "4821") == "pending", "a forgotten install must ask again"
+    from PySide6.QtWidgets import QLineEdit
+    import utils
+    box = [e for e in dlg.findChildren(QLineEdit) if e.accessibleName() == "Browser Pairing Token"]
+    assert box and box[0].text() == utils.get_or_create_token() != "T", \
+        "shows the token the forgotten install held (B23)"
     dlg.deleteLater()

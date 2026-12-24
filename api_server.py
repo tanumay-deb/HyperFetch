@@ -230,6 +230,10 @@ def create_app(queue, save_dir, pending=None, token=None, pair_requests=None):
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
 
     app.config["HYPERFETCH_TOKEN"] = token
+    if token and pair_requests is not None:
+        # Forget makes a new token; the old one is refused from then on (B23)
+        pair_requests.on_new_token.append(
+            lambda tok: app.config.__setitem__("HYPERFETCH_TOKEN", tok))
 
     @app.after_request
     def _note_change(resp):

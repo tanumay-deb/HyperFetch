@@ -493,7 +493,13 @@ class PageBuilderMixin:
                 n = pr.count()
                 forget.setText("Forget %d" % n if n else "None paired")
                 forget.setEnabled(bool(n))
-            forget.clicked.connect(lambda: (pr.forget_all(), _show_paired()))
+            def _forget():
+                pr.forget_all()
+                # a new token now: the old one is what they held (B23)
+                self._token = utils.get_or_create_token()
+                tok.setText(self._token)
+                _show_paired()
+            forget.clicked.connect(_forget)
             _show_paired()
             self._row(g3, "Paired Firefox browsers",
                       "Firefox installs you allowed to send downloads here. Forget them "
