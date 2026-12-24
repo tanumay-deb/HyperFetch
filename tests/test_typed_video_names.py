@@ -640,3 +640,40 @@ def test_with_the_real_ytdlp_a_video_written_elsewhere_never_names_a_file_at_hom
     assert t.status == T.COMPLETED, t.error
     assert theirs.read_bytes() == b"the user's other video"
     assert open(t.save_path, "rb").read() == data
+
+
+def test_with_the_real_ytdlp_a_paused_videos_leftovers_are_not_anothers(
+        real_ytdlp, video_page, media_server, make_payload, tmp_path, queue):
+    """A name was taken only by a finished file: a second video of a paused
+    one's title went on from the paused one's .part and finished "Completed"
+    with bytes of both, and a waiting one named onto that .part deleted it
+    when cancelled (B21)."""
+    from test_ytdlp_parallel import _start, _wait_for
+    out = tmp_path / "dl"
+    a = media_server.put("media/a.mp4", make_payload(SIZE), etag='"a"')
+    b = media_server.put("media/b.mp4", make_payload(SIZE)[::-1], etag='"b"')
+    ta = _page_task(video_page("/watch/a", media_server.url("media/a.mp4")), out, queue)
+    media_server.rate = 1024 * 1024
+    th = _start(ta, segments=1)                  # yt-dlp's own .part
+    assert _wait_for(lambda: ta.downloaded >= SIZE // 4), "never got going"
+    ta.request_pause()
+    th.join(10)
+    assert ta.status == T.PAUSED, ta.error
+    media_server.rate = 0
+    left = sorted(os.listdir(out))
+    assert any(n.endswith(".part") for n in left), left
+
+    tc = _page_task(video_page("/watch/c", media_server.url("media/b.mp4")), out, queue)
+    assert _scout(queue).run_once() is tc
+    assert tc.save_path != ta.save_path, "waits under the paused video's name"
+    queue.cancel_task(tc)
+    assert sorted(os.listdir(out)) == left, "cancelling it took the paused video's partial"
+
+    tb = _page_task(video_page("/watch/b", media_server.url("media/b.mp4")), out, queue)
+    Downloader(tb, segments=1).run()
+    assert tb.status == T.COMPLETED, tb.error
+    assert open(tb.save_path, "rb").read() == b
+    ta.clear_pause()
+    Downloader(ta, segments=1).run()
+    assert ta.status == T.COMPLETED, ta.error
+    assert open(ta.save_path, "rb").read() == a

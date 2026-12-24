@@ -160,6 +160,7 @@ def test_a_download_already_begun_stays_where_it_is(site, media_server, tmp_path
     other = os.path.join(base, "Other")
     with open(os.path.join(other, TITLE + ".f720p.mp4.part"), "wb") as f:
         f.write(b"x" * 100)
+    t.downloaded = 100                  # part-way: a list saved then says so
 
     _scout(queue).run_once()
 

@@ -462,6 +462,7 @@ def test_yt_dlps_own_partial_is_left_to_it(site, media_server, tmp_path):
     yt-dlp's .part beside it; yt-dlp continues it."""
     (tmp_path / (TITLE + ".mp4.part")).write_bytes(site.data[:1000])
     t = _task(media_server, tmp_path)
+    t.downloaded = 1000                 # it began: a list saved then says so
     Downloader(t, segments=4).run()
 
     assert len(site.own) == 1
@@ -597,6 +598,7 @@ def test_a_download_already_begun_stays_where_it_is(site, media_server, tmp_path
     other = os.path.join(base, "Other")
     with open(os.path.join(other, TITLE + ".f720p.mp4.part"), "wb") as f:
         f.write(b"x" * 100)
+    t.downloaded = 100                  # it began: a list saved then says so
 
     Downloader(t, segments=4).run()
 

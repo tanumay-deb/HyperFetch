@@ -324,6 +324,35 @@ def _key(path):
     return os.path.normcase(os.path.abspath(path))
 
 
+def free_for(t, name, also=""):
+    """`name` for task `t`'s video, or the first free one beside it. Taken:
+    a file has it; another run writes it now (_CLAIMED, B13); or another
+    video's leftovers have it - its .part, the parts of a merge (_left): a
+    second video of a paused one's title went on from that .part, and a
+    waiting one named onto it deleted it when cancelled (B21). The task's
+    own leftovers, those of the name it was given, are its to go on from -
+    and one that began before videos were named (bytes, no yt_named) owns
+    what its title left. `also`: a folder the name must be free in too (B15)."""
+    mine = t.id
+    named = getattr(t, "yt_named", False)
+    own = _key(_where_written(t, t.save_path)) if named and getattr(t, "save_path", "") else ""
+    began = not named and (getattr(t, "downloaded", 0) or 0) > 0
+
+    def taken(p):
+        for q in [p] + ([os.path.join(also, os.path.basename(p))] if also else []):
+            if os.path.exists(q) or _CLAIMED.get(_key(q), mine) != mine:
+                return True
+        return _key(p) != own and not began and bool(_left(p))
+
+    base, ext = os.path.splitext(os.path.basename(name))
+    here = os.path.dirname(name) or "."
+    free, n = name, 0
+    while taken(free):
+        n += 1
+        free = os.path.join(here, "%s (%d)%s" % (base, n, ext))
+    return free
+
+
 def _named(t, info):
     """`info`, given the name the user chose for the task's file - for
     CHOSEN, wherever yt-dlp names the file from it. Not a playlist, nor an
@@ -913,18 +942,8 @@ class YtDlpDownloader:
         if info.get("playlist_index") is not None:
             return name
         mine = self.t.id
-
-        def taken(p):
-            return any(os.path.exists(q) or _CLAIMED.get(_key(q), mine) != mine
-                       for q in [p] + ([os.path.join(also, os.path.basename(p))] if also else []))
-
-        base, ext = os.path.splitext(os.path.basename(name))
-        here = os.path.dirname(name) or "."
         with _CLAIM_LOCK:
-            free, n = name, 0
-            while taken(free):
-                n += 1
-                free = os.path.join(here, "%s (%d)%s" % (base, n, ext))
+            free = free_for(self.t, name, also)
             got = name
             templates = (getattr(ydl, "params", None) or {}).get("outtmpl")
             if free != name and isinstance(templates, dict) and "default" in templates:
@@ -1362,11 +1381,11 @@ class NameScout:
             except OSError as e:
                 log.debug("cannot use %s: %s", there, e)
                 there = ""
-        if name and os.path.exists(name):
-            # another video's file of its title: the run takes a free name
-            # (YtDlpDownloader._free_name), and so does the name it waits under
-            import utils
-            name = utils.unique_path(os.path.dirname(name) or ".", os.path.basename(name))
+        if name:
+            # another video's file or leftovers of its title: the run takes a
+            # free name (free_for), and so does the name it waits under
+            with _CLAIM_LOCK:
+                name = free_for(t, name)
         taken = []
 
         def take():
