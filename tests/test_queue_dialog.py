@@ -136,3 +136,39 @@ def test_a_long_list_scrolls_so_the_controls_stay_reachable(qm):
     d.resize(560, 520)
     assert d._scroll.widgetResizable()
     assert d._scroll.widget().sizeHint().height() > d._scroll.height()
+
+
+def test_a_two_digit_limit_can_be_typed():
+    """The first digit applied at once and rebuilt the rows, deleting the
+    focused box: typing 12 set the queue to 1, saved (B34)."""
+    from PySide6.QtCore import Qt, QTimer
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QSpinBox
+    from queue_manager import QueueManager
+    from gui2.dialogs.queues import QueueManagerDialog
+    QApplication.instance() or QApplication([])
+    qm = QueueManager(queues=[{"name": "Main", "max_concurrent": 3}])
+    try:
+        dlg = QueueManagerDialog(None, qm)
+
+        def box():
+            return [s for s in dlg.findChildren(QSpinBox) if s is not dlg.conc_edit][0]
+
+        def focus():
+            b = box()
+            b.setFocus()
+            b.selectAll()
+
+        def key(k):
+            w = QApplication.focusWidget()
+            QTest.keyClick(w or dlg, k)
+
+        QTimer.singleShot(100, focus)
+        QTimer.singleShot(200, lambda: key("1"))
+        QTimer.singleShot(400, lambda: key("2"))
+        QTimer.singleShot(600, lambda: key(Qt.Key_Return))
+        QTimer.singleShot(800, dlg.accept)
+        dlg.exec()                              # as the window runs it
+        assert qm.queues["Main"].max_concurrent == 12
+    finally:
+        qm.shutdown()

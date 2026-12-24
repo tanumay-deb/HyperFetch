@@ -201,6 +201,9 @@ class QueueManagerDialog(QDialog):
         spin.setValue(limit)
         spin.setFixedWidth(56)
         spin.setToolTip("How many downloads this queue runs at the same time")
+        # applied on Enter, leaving the box or an arrow, not on each digit: the
+        # first one rebuilt the rows, the box went, and 12 typed was 1 (B34)
+        spin.setKeyboardTracking(False)
         spin.valueChanged.connect(
             lambda val, n=q.name: self._set_limit(n, val))
         ctl.addWidget(spin)
