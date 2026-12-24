@@ -2019,9 +2019,27 @@ class TorrentDownloader:
         there, else its own. Decided at its first start, while nothing of it
         is on disk; after that it goes on where its bytes are."""
         if (not self.t.unfinished_in and utils.INCOMPLETE_DIR
-                and not self.t.downloaded and self.t.status != T.COMPLETED):
+                and not self.t.downloaded and self.t.status != T.COMPLETED
+                and not self._made_at_home()):
             self.t.unfinished_in = utils.INCOMPLETE_DIR
         return self.t.unfinished_in or self._final_dir
+
+    def _made_at_home(self):
+        """Whether aria2 has made this torrent's files or control file in its
+        own folder: a run that finished no piece reads 0 bytes and has left
+        them all the same - it started over in the unfinished folder, and
+        could not go home when done, its old files in the way (B18). The test
+        sort_into_category makes."""
+        names = set()
+        meta = metadata_torrent_path(self.t, self._final_dir)
+        if meta:
+            names.add(torrent_top_name(meta))
+        known = (self.t.filename or "").strip()
+        if known.lower() not in _PLACEHOLDER_FILENAMES:
+            names.add(known)
+        return any(os.path.exists(os.path.join(self._final_dir, n))
+                   or os.path.exists(os.path.join(self._final_dir, n + ".aria2"))
+                   for n in names if n and _within(self._final_dir, n))
 
     def _take_home(self, out_dir, top):
         """A torrent finished in the unfinished-downloads folder is moved to
