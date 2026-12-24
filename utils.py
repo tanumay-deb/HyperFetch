@@ -1007,8 +1007,19 @@ def sanitize(name):
 
 
 def filename_from_url(url, suggested=None):
-    """Best-effort filename from a browser-suggested name or the URL path."""
-    name = sanitize(suggested) if suggested else ""
+    """Best-effort filename from a browser-suggested name or the URL path.
+
+    A suggested name that is the link's own last part (the extension's grab
+    panel and video button take it from there, raw) is read as a link's:
+    %-decoded, cut at "?"/"#". Any other is the browser's name for the file
+    (Content-Disposition): %-decoded too, but never cut - "C# in Depth.pdf"
+    was cut to "C" and saved as C.bin (B36) - and then only Windows'
+    forbidden characters go."""
+    s = (suggested or "").strip()
+    link_part = os.path.basename((url or "").split("?")[0].split("#")[0])
+    from_link = s.split("?")[0].split("#")[0] == link_part
+    name = ((sanitize(s) if from_link else _safe_chars(urllib.parse.unquote(s)))
+            if s else "")
     if not name:
         path = urllib.parse.urlparse(url).path
         name = sanitize(os.path.basename(path))
