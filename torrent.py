@@ -1316,9 +1316,15 @@ def cleanup_artifacts(task, drop_rpc=True):
     # a .torrent task has no magnet to read the infohash from; it is on the
     # task, and names our kept copy in app data - never the user's own file
     ih = magnet_infohash(task.url or "") or (getattr(task, "infohash", "") or "")
+    # the file it was opened from is the user's, also when a site named it by
+    # its infohash and it sits in the download's folder (B20)
+    opened = "" if magnet_infohash(task.url or "") else os.path.normcase(
+        os.path.abspath(local_torrent_path(task.url or "")))
     if ih:
         for d in (metadata_dir(), folder):
             p = os.path.join(d, ih + ".torrent")
+            if os.path.normcase(os.path.abspath(p)) == opened:
+                continue
             if os.path.isfile(p):
                 try:
                     os.remove(p)

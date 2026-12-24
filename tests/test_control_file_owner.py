@@ -53,3 +53,20 @@ def test_the_infohash_is_read_in_either_byte_order(tmp_path):
         _control(ctl, bytes.fromhex(B), version)
         assert torrent.control_infohash(str(ctl)) == B
     assert torrent.control_infohash(str(tmp_path / "none.aria2")) == ""
+
+
+def test_the_users_own_torrent_file_named_by_its_infohash_stays(tmp_path):
+    """Some sites name a .torrent by its infohash. Opened from the download's
+    folder, it was deleted with aria2's leftovers on a plain Remove (B20)."""
+    ih = "0123456789ABCDEF0123456789ABCDEF01234567"
+    own = tmp_path / (ih + ".torrent")
+    own.write_bytes(b"d4:infod4:name3:abcee")
+    t = T.DownloadTask(str(own), str(tmp_path / "magnet_.bin"), filename="abc")
+    t.infohash = ih.lower()
+    torrent.cleanup_artifacts(t, drop_rpc=False)
+    assert own.exists(), "the file the user opened it from"
+    t = T.DownloadTask("file:///" + str(own).replace("\\", "/"), str(tmp_path / "magnet_.bin"),
+                       filename="abc")
+    t.infohash = ih.lower()
+    torrent.cleanup_artifacts(t, drop_rpc=False)
+    assert own.exists(), "given as a file:// link"
