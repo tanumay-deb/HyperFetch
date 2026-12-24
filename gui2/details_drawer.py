@@ -292,6 +292,7 @@ class DetailsDrawer(QFrame):
         self._hdr_tab_index = self.tabs.addTab(self.headers_stack, "Headers")
         
         self.tabs.addTab(self._logs_tab(), "Logs")
+        self.tabs.currentChanged.connect(self._tab_shown)
         lay.addWidget(self.tabs, 1)
 
         foot = QHBoxLayout()
@@ -885,6 +886,10 @@ class DetailsDrawer(QFrame):
         return w
 
     def _style_file_bar(self, bar, pct, skipped=False):
+        look = "skipped" if skipped else "done" if pct >= 100 else "partial"
+        if bar.property("hf_look") == look:
+            return                      # a style sheet set again re-polishes it (B33)
+        bar.setProperty("hf_look", look)
         col = (COLORS['muted'] if skipped else
                COLORS['success'] if pct >= 100 else COLORS['accent'])
         bar.setStyleSheet(
@@ -2040,11 +2045,24 @@ class DetailsDrawer(QFrame):
             return "—"
         return "Checked after completion"
 
+    def _files_shown(self):
+        return self.tabs.currentIndex() == self.tabs.indexOf(self.files_table.parent())
+
+    def _tab_shown(self, _index):
+        """The Files tab, once opened, is brought up to date: the tick leaves
+        it alone while another tab is shown (B33)."""
+        t = getattr(self, "_task_ref", None)
+        if t is not None and t.id == self._tid and self._files_shown():
+            self._refresh_files(t)
+
     def update_live(self, t, bps):
         if t.id != self._tid:
             return
         is_tor = _torrent.is_torrent_task(t.url, t.filename)
-        self._refresh_files(t)
+        # every file row, twice a second on the window's thread: only while
+        # they are on screen - a 6000-file torrent's tick took 0.45 s (B33)
+        if self._files_shown():
+            self._refresh_files(t)
         pct = 100 if t.status == T.COMPLETED else t.percent
         self.ov_pct.setText(f"{pct}%")
         self.bar.setValue(pct)

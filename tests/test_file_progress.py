@@ -110,6 +110,8 @@ def test_live_tick_moves_the_bars_without_rebuilding(tmp_path):
          "selected": True},
     ])
     drawer.open_for(t)
+    # the tick moves them while they are on screen (B33)
+    drawer.tabs.setCurrentIndex(drawer.tabs.indexOf(drawer.files_table.parent()))
     app.processEvents()
     first = _rows(drawer)[0]
     assert first.value() == 10
