@@ -1029,15 +1029,10 @@ class Downloader:
                 headers = {**self._base_headers, "Range": f"bytes={start}-{seg.end}"}
                 mode = "r+b"
             else:
+                # no ranges: the whole file again, from its start
                 headers = dict(self._base_headers)
-                if self.t.total_size > 0:
-                    mode = "r+b"
-                else:
-                    mode = "wb" if seg.downloaded == 0 else "ab"
-                
-                if not self.t.supports_range:
-                    mode = "wb"
-                    seg.downloaded = 0
+                mode = "wb"
+                seg.downloaded = 0
 
             reused = None
             if seg.index == 0 and self._probe_resp is not None:
