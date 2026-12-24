@@ -135,6 +135,9 @@ def test_one_completion_window_at_a_time(monkeypatch):
         def show(self):
             pass
 
+        def deleteLater(self, *_):        # Qt drops finished's code for it
+            pass
+
     monkeypatch.setattr(A, "CompleteDialog", Dialog)
     tasks = [T.DownloadTask("https://a.example/%d" % i, "C:/dl/%d" % i, filename=str(i))
              for i in range(3)]
