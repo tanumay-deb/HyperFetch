@@ -173,6 +173,27 @@ def web_dir(root=None):
     return utils.resource_path("web", root=root)
 
 
+def addressed_here(host_header):
+    """Whether a request's Host names this PC: an IP address, localhost, or
+    the PC's own name. A page whose domain re-resolves to 127.0.0.1 (DNS
+    rebinding) is the app's own origin otherwise, and reached the web
+    client's loopback-only login as a loopback caller (B26)."""
+    import ipaddress
+    import socket
+    h = (host_header or "").strip().lower()
+    if h.startswith("["):
+        h = h[1:].split("]", 1)[0]          # [::1]:21456
+    elif h.count(":") == 1:
+        h = h.rsplit(":", 1)[0]
+    try:
+        ipaddress.ip_address(h)
+        return True
+    except ValueError:
+        pass
+    me = socket.gethostname().lower()
+    return h in {"localhost", me, me + ".local", socket.getfqdn().lower()}
+
+
 def is_loopback(remote_addr):
     """True when the request came from this machine.
 
@@ -234,6 +255,18 @@ def create_app(queue, save_dir, pending=None, token=None, pair_requests=None):
         # Forget makes a new token; the old one is refused from then on (B23)
         pair_requests.on_new_token.append(
             lambda tok: app.config.__setitem__("HYPERFETCH_TOKEN", tok))
+
+    @app.before_request
+    def _only_addressed_here():
+        # the web client's routes: the extension's are the token's (B26)
+        p = request.path
+        # the header as sent: Werkzeug's request.host blanks a name with an
+        # underscore, and Windows PC names often have one (DEB_PC)
+        if (p == "/" or p.startswith(("/ui", "/api/"))) and not addressed_here(
+                request.headers.get("Host", "")):
+            return jsonify({"status": "error",
+                            "message": "Open the web client by this PC's address"}), 403
+        return None
 
     @app.after_request
     def _note_change(resp):
