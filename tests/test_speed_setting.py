@@ -109,3 +109,20 @@ def test_a_scheduled_limit_nobody_can_read_does_not_lift_the_limit(monkeypatch):
     monkeypatch.setattr(app_system, "_in_window", lambda a, b: True)
     w = _Window({"throttle_enabled": True, "throttle_limit": "soon"}, limit=9 * MBIT)
     assert w._throttle_bps() == 9 * MBIT
+
+
+def test_a_decimal_comma_thousands_and_binary_units_are_read():
+    """The box takes a typed number: "0,5" did not match and read as 0 -
+    Unlimited, saved so - and "512 KiB/s" was taken for kilobits, eight times
+    too low (B50)."""
+    import utils
+    assert utils.parse_speed("0,5") == 62500                     # 0.5 Mb/s
+    assert utils.parse_speed("1,000 Kb/s") == 125000             # thousands
+    assert utils.parse_speed("1,500,000 Kb/s") == 187_500_000
+    assert utils.parse_speed("1,25 Mb/s") == 156250
+    assert utils.parse_speed("512 KiB/s") == 512 * 1024
+    assert utils.parse_speed("2 MiB/s") == 2 * 1024 ** 2
+    assert utils.parse_speed("5 MB/s") == 5_000_000              # as before
+    assert utils.parse_speed("25") == 3_125_000
+    assert utils.speed_text("0,5") == "500 Kb/s"
+    assert utils.parse_speed("1.5.3") == 0 and utils.parse_speed("abc") == 0

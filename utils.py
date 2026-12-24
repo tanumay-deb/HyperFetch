@@ -1468,12 +1468,26 @@ def _speed_bits(text):
     B is bytes ("5 MB/s" is 40 Mb/s): the two differ by eight, and someone who
     types the capital means it.
     """
-    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([kmg])?\s*([a-z/ ]*)", str(text or ""), re.I)
+    m = re.fullmatch(r"\s*(\d+(?:[.,]\d+)*)\s*([kmg])?\s*([a-z/ ]*)", str(text or ""), re.I)
     if not m:
         return 0
-    per = dict((k.lower(), v) for k, v in _SPEED_UNITS)[(m.group(2) or "m").lower()]
-    bits = float(m.group(1)) * per
-    if m.group(3).startswith("B"):
+    num = m.group(1)
+    # "0,5" is a decimal comma, "1,000" groups thousands: it read as 0 - and
+    # 0 is Unlimited, saved so (B50)
+    if ("." not in num and num.count(",") == 1
+            and not re.fullmatch(r"[1-9]\d{0,2},\d{3}", num)):
+        num = num.replace(",", ".")
+    try:
+        value = float(num.replace(",", ""))
+    except ValueError:
+        return 0
+    unit, rest = (m.group(2) or "m").lower(), m.group(3)
+    if rest[:1].lower() == "i":                 # KiB, MiB, GiB: steps of 1024 (B50)
+        per, rest = 1024 ** "kmg".index(unit) * 1024, rest[1:]
+    else:
+        per = dict((k.lower(), v) for k, v in _SPEED_UNITS)[unit]
+    bits = value * per
+    if rest.startswith("B"):
         bits *= 8
     return bits
 
