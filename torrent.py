@@ -819,6 +819,15 @@ def keep_torrent(data):
     return ih, path
 
 
+def _the_tasks(task, path):
+    """Whether the .torrent at `path` is this task's torrent. The infohash
+    saved on the task says which one it is: sites give many torrents one
+    name, and another one of the old file's name took its place - its files
+    went into this task's folder (B17)."""
+    ih = (getattr(task, "infohash", "") or "").lower()
+    return not ih or torrent_infohash(path) == ih
+
+
 def torrent_file_for(task):
     """A readable .torrent for a task added from one: the file it was added
     from, else the app's copy. '' for a magnet, or when there is neither."""
@@ -826,7 +835,7 @@ def torrent_file_for(task):
     if is_magnet(url) or not is_torrent(url, getattr(task, "filename", "") or ""):
         return ""
     local = local_torrent_path(url)
-    if not is_web_torrent(url) and os.path.isfile(local):
+    if not is_web_torrent(url) and os.path.isfile(local) and _the_tasks(task, local):
         return local
     ih = getattr(task, "infohash", "") or ""
     if ih and os.path.isfile(kept_torrent(ih)):
@@ -1341,7 +1350,7 @@ def metadata_torrent_path(task, *dirs):
     has since moved. '' when nothing is on disk yet."""
     url = task.url or ""
     local = local_torrent_path(url)
-    if is_torrent(url) and os.path.isfile(local):
+    if is_torrent(url) and os.path.isfile(local) and _the_tasks(task, local):
         return local                    # a real path, also for a file:// input
     ih = magnet_infohash(url) or (getattr(task, "infohash", "") or "")
     if not ih:
@@ -2385,7 +2394,8 @@ class TorrentDownloader:
         than "the .torrent file is no longer at https://...".
         """
         src = local_torrent_path(self.t.url or "")
-        if not is_web_torrent(self.t.url) and os.path.isfile(src):
+        if (not is_web_torrent(self.t.url) and os.path.isfile(src)
+                and _the_tasks(self.t, src)):
             ih = getattr(self.t, "infohash", "") or torrent_infohash(src)
             if ih:
                 self.t.infohash = ih
