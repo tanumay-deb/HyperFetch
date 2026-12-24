@@ -2665,7 +2665,13 @@ class TorrentDownloader:
                 total = int(st.get("totalLength") or 0)
                 if total:
                     self.t.total_size = total
-                    if not checked_disk:
+                    # only once aria2 really downloads: while it checks pieces
+                    # without a control file completedLength reads 0, and a
+                    # recheck of a finished torrent was charged its whole size
+                    # (B16); a queued one ("waiting") has not looked yet
+                    checking = ("verifiedLength" in st or str(
+                        st.get("verifyIntegrityPending") or "").lower() == "true")
+                    if not checked_disk and st.get("status") == "active" and not checking:
                         checked_disk = True
                         if self._disk_guard(total, out_dir):
                             self._rpc_remove(d, cur, force=True)

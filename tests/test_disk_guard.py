@@ -95,3 +95,47 @@ def test_the_check_runs_once_not_every_poll(tmp_path, monkeypatch):
                    "totalLength": "1000", "files": [{"path": payload}]})
     _drive_with(tmp_path, monkeypatch, _FakeDaemon(states))
     assert calls["n"] == 1
+
+
+def test_a_recheck_of_a_finished_torrent_is_not_charged_its_whole_size(tmp_path, monkeypatch):
+    """A check-integrity add with no control file - every Force Recheck of a
+    finished torrent, the recheck after moving a seeding one - reports
+    completedLength 0 for the whole check (aria2 1.37.0, measured). The guard
+    read that as everything still to fetch: a 30 GB torrent on a drive with
+    20 GB free failed "Not enough disk space" with all of it there (B16)."""
+    import shutil
+    GiB = 1 << 30
+    monkeypatch.setattr(shutil, "disk_usage",
+                        lambda p: type("U", (), {"free": 20 * GiB})())
+    payload = str(tmp_path / "Movie.mkv")
+    open(payload, "w").close()
+    total = str(30 * GiB)
+    checking = [{"status": "active", "completedLength": "0", "totalLength": total,
+                 "verifiedLength": str(n * GiB), "files": [{"path": payload}]}
+                for n in range(3)]
+    done = {"status": "complete", "completedLength": total, "totalLength": total,
+            "files": [{"path": payload}]}
+    daemon = _FakeDaemon(checking + [done])
+    t = _drive_with(tmp_path, monkeypatch, daemon)
+    assert t.status == T.COMPLETED, t.error
+    assert not any(m == "aria2.forceRemove" for m, _ in daemon.calls)
+
+
+def test_after_a_recheck_only_what_is_missing_must_fit(tmp_path, monkeypatch):
+    """The guard still runs once the check is over and the torrent downloads:
+    then completedLength is aria2's real count."""
+    import shutil
+    GiB = 1 << 30
+    monkeypatch.setattr(shutil, "disk_usage",
+                        lambda p: type("U", (), {"free": 1 << 20})())
+    payload = str(tmp_path / "Movie.mkv")
+    open(payload, "w").close()
+    total = str(30 * GiB)
+    daemon = _FakeDaemon([
+        {"status": "active", "completedLength": "0", "totalLength": total,
+         "verifiedLength": "0", "files": [{"path": payload}]},
+        {"status": "active", "completedLength": str(20 * GiB), "totalLength": total,
+         "files": [{"path": payload}]},
+    ])
+    t = _drive_with(tmp_path, monkeypatch, daemon)
+    assert t.status == T.ERROR and "disk space" in t.error.lower()
