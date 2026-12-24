@@ -480,3 +480,16 @@ def test_an_icon_asked_for_by_a_palette_colours_name_takes_that_colour():
     by_name = themed_icon("trash", "error").pixmap(40, 40).toImage()
     assert by_name == themed_icon("trash", palette.COLORS["error"]).pixmap(40, 40).toImage()
     assert by_name != themed_icon("trash", "#000000").pixmap(40, 40).toImage(), "filled black"
+
+
+def test_the_delete_dialog_says_what_its_counts_are():
+    """It counted failed and cancelled ones as "Completed" and paused or
+    queued ones as "Downloading": 2 failed + 1 paused + 1 queued read
+    "Completed 2, Downloading 2" (B48)."""
+    from PySide6.QtWidgets import QApplication, QLabel
+    from gui2.dialogs.delete import DeleteDialog
+    QApplication.instance() or QApplication([])
+    dlg = DeleteDialog(finished=2, downloading=2)
+    text = "\n".join(l.text() for l in dlg.findChildren(QLabel))
+    assert "Completed" not in text and "Downloading" not in text
+    assert "Finished or failed" in text and "Not finished" in text

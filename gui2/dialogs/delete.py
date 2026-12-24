@@ -126,9 +126,12 @@ class DeleteDialog(QDialog):
         info.setObjectName("secondary")
         layout.addWidget(info)
 
+        # what the counts are: failed and cancelled ones are among the first,
+        # paused and queued ones among the second - "Completed" and
+        # "Downloading" described neither (B48)
         stats = QLabel(
-            f"Completed      {finished}\n"
-            f"Downloading    {downloading}"
+            f"Finished or failed    {finished}\n"
+            f"Not finished          {downloading}"
         )
         stats.setObjectName("stats")
         layout.addWidget(stats)
