@@ -15,6 +15,7 @@ Two modes:
 """
 import os
 import sys
+import threading
 import time
 import logging
 
@@ -204,6 +205,7 @@ def _browser_headers(data):
 
 def create_app(queue, save_dir, pending=None, token=None, pair_requests=None):
     app = Flask(__name__)
+    probing = threading.BoundedSemaphore(2)      # /probe: playlist reads at once (B12)
     # Only browser-extension origins may call cross-origin. Websites use http(s)
     # origins and are rejected at preflight. /pair is deliberately NOT covered by
     # this global rule — it sets its own Access-Control-Allow-Origin locked to the
@@ -380,10 +382,17 @@ def create_app(queue, save_dir, pending=None, token=None, pair_requests=None):
             return jsonify({"status": "error", "message": "invalid url"}), 400
         headers = _browser_headers(data)
         import hls
+        # a few at once: the extension asks about every playlist a page
+        # loads, and a page can load as many as it likes (B12). Busy is no
+        # answer, and the extension then reads the playlist itself.
+        if not probing.acquire(blocking=False):
+            return jsonify({"status": "error", "message": "busy"}), 503
         try:
             found = hls.probe(url, headers)
         except Exception:
             found = {"variants": [], "duration": 0.0, "live": False}
+        finally:
+            probing.release()
         return jsonify(found)
 
     @app.route("/download", methods=["POST"])

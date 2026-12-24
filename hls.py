@@ -65,6 +65,11 @@ LIVE_STREAM = "Live stream: it has no end, so there is no finished video."
 # wait is one target duration; the cap stops a server that claims an hour-long
 # one from stalling the start for an hour.
 LIVE_WAIT_MAX = 10.0
+# What one playlist or key may be, read (B12): the extension asks /probe about
+# every playlist a page loads, and a few MB sent gzipped grew the app by 600 MB.
+# 32 MB is a day of 2 s segments with 300-byte links.
+PLAYLIST_MAX = 32 * 1024 * 1024
+KEY_MAX = 64 * 1024
 
 
 def is_hls(url="", filename="", ctype=""):
@@ -122,8 +127,9 @@ def probe(url, headers=None):
     base = {**HEADERS, **(headers or {})}
     asked = url
     sess = Session()
+    _no_hop_inside(sess, url)
     try:
-        r = _get(sess, url, base, origin=url)
+        r = _get(sess, url, base, origin=url, limit=PLAYLIST_MAX)
         # its links are relative to where it came from (HlsDownloader._fetch)
         text, url = _playlist_text(r), r.url
     except requests.RequestException:
@@ -139,7 +145,8 @@ def probe(url, headers=None):
     duration, live, best = 0.0, False, ""
     if variants:
         try:
-            best = _playlist_text(_get(sess, variants[0]["url"], base, origin=asked))
+            best = _playlist_text(_get(sess, variants[0]["url"], base, origin=asked,
+                                       limit=PLAYLIST_MAX))
             duration, live = _playlist_facts(best)
         except requests.RequestException:
             duration, live = 0.0, False
@@ -233,7 +240,41 @@ class Stopped(RuntimeError):
     """A pause or a cancel ended a fetch (`_get`'s `stop`)."""
 
 
-def _get(session, url, headers, stats=None, origin=None, stop=None, **kw):
+class Refused(requests.RequestException):
+    """A fetch given up at once, not tried again: an answer over its `limit`,
+    or a redirect from a server out there to this PC or its network (B12)."""
+
+
+def _local_net(url):
+    """Whether `url`'s host is this PC or an address of the local network."""
+    import ipaddress
+    import socket
+    host = urllib.parse.urlsplit(url).hostname or ""
+    try:
+        found = {i[4][0] for i in socket.getaddrinfo(host, None)}
+    except (OSError, UnicodeError):
+        return False                    # unknown: the request fails by itself
+    for a in found:
+        ip = ipaddress.ip_address(a.split("%")[0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local:
+            return True
+    return False
+
+
+def _no_hop_inside(session, first):
+    """Refuse, on `session`, a redirect from `first` - a server out there -
+    to this PC or its network: the browser keeps a page from reaching those,
+    and the app asked again on the page's word (B12)."""
+    if _local_net(first):
+        return                          # a server here may send us anywhere here
+
+    def hop(r, *a, **k):
+        if r.is_redirect and _local_net(urllib.parse.urljoin(r.url, r.headers["Location"])):
+            raise Refused("redirected to this PC or its network")
+    session.hooks["response"].append(hop)
+
+
+def _get(session, url, headers, stats=None, origin=None, stop=None, limit=None, **kw):
     """GET with retries. When a `stats` dict is passed, tally retry attempts and
     the 403 / timeout breakdown for the end-of-download HLS log summary.
     `origin` is the link the browser's cookies came with: they go to its host
@@ -241,25 +282,32 @@ def _get(session, url, headers, stats=None, origin=None, stop=None, **kw):
     stop() that turns true ends the fetch (Stopped): a pause waited for every
     piece in flight to come whole - up to a minute for one that stalled
     (audit, 2026-11-24). A failure that may pass is tried again after
-    RETRY_WAITS, which a stop ends too."""
+    RETRY_WAITS, which a stop ends too. With `limit`, an answer that grows
+    past that many bytes (as read, after any gzip) is Refused."""
     headers = _scoped(headers, origin, url)
+    stream = stop is not None or limit is not None
     last = None
     for n in range(len(RETRY_WAITS) + 1):
         if stop is not None and stop():
             raise Stopped("stopped")
         try:
-            r = session.get(url, headers=headers, timeout=TIMEOUT, stream=stop is not None,
+            r = session.get(url, headers=headers, timeout=TIMEOUT, stream=stream,
                             verify=utils.VERIFY_TLS, proxies=utils.PROXIES, allow_redirects=True, **kw)
             r.raise_for_status()
-            if stop is not None:
+            if stream:
                 body = bytearray()
                 for chunk in r.iter_content(8192):
-                    if stop():
+                    if stop is not None and stop():
                         r.close()
                         raise Stopped("stopped")
                     body += chunk
+                    if limit is not None and len(body) > limit:
+                        r.close()
+                        raise Refused("larger than %d KB" % (limit // 1024))
                 r._content = bytes(body)        # what r.content gives, as requests keeps it
             return r
+        except Refused:
+            raise
         except requests.RequestException as e:
             last = e
             resp = getattr(e, "response", None)
@@ -427,7 +475,7 @@ class HlsDownloader:
         its links are relative to that one, as a player reads them. Joined
         against the address asked, a moved playlist's segments were 404s and
         a moved master named no quality the browser picked (2026-11-12)."""
-        r = _get(self.session, url, self.headers, origin=self._origin)
+        r = _get(self.session, url, self.headers, origin=self._origin, limit=PLAYLIST_MAX)
         return _playlist_text(r), r.url
 
     def _fetch_text(self, url):
@@ -742,7 +790,8 @@ class HlsDownloader:
         answers 200 with a web page, and AES raised ValueError on it - which
         nothing caught: "Download ended unexpectedly"."""
         if key.get("keybytes") is None:
-            data = _get(self.session, key["uri"], self.headers, origin=self._origin).content
+            data = _get(self.session, key["uri"], self.headers, origin=self._origin,
+                        limit=KEY_MAX).content
             if len(data) != 16:
                 raise RuntimeError(f"the stream's key link sent no key ({len(data)} bytes)"
                                    " - its link may have expired")
