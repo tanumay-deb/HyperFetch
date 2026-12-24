@@ -297,3 +297,53 @@ def test_the_apps_own_update_neither_arms_nor_holds_back_the_countdown(monkeypat
     monkeypatch.setattr("gui2.dialogs.shutdown.ShutdownDialog", _Dlg)
     cls._maybe_power_off(stub, "Shut down PC")
     assert armed == ["Shut down"], "the update coming down kept the PC on"
+
+
+def _completions_app(tasks, asked):
+    import types
+    return types.SimpleNamespace(
+        queue=types.SimpleNamespace(tasks=tasks),
+        _completed_seen=None, _errored_seen=None, _unfiled=set(),
+        _extras={"categorize": False, "when_complete": "Shut down PC",
+                 "skip_complete_popup": True},
+        _save_state=lambda: None, _is_update=lambda t: False,
+        _update_finished=lambda t: None, _maybe_categorize=lambda t: None,
+        _toasts=types.SimpleNamespace(show=lambda *a, **k: None),
+        _flash_taskbar=lambda: None, tray=None,
+        _open_file=lambda t: None, _open_folder=lambda t: None,
+        _maybe_power_off=lambda wc: asked.append(wc))
+
+
+def test_a_download_its_engine_stopped_has_ended_too():
+    """Overnight: a.bin completes while a torrent still runs, then the torrent
+    engine stops answering and the torrent is set Paused, "Torrent engine
+    stopped - Resume to continue". Only Completed, Error and Cancelled were
+    weighed, and the PC stayed on all night (B31)."""
+    import task as T
+    from gui2.app import DownloadAppV2 as A
+    a = T.DownloadTask("https://e.test/a.bin", "C:/dl/a.bin", filename="a.bin")
+    b = T.DownloadTask("magnet:?xt=urn:btih:" + "b" * 40, "C:/dl/b.bin", filename="b")
+    asked = []
+    app = _completions_app([a, b], asked)
+    a.status = b.status = T.DOWNLOADING
+    A._check_completions(app)                  # the first tick takes stock
+    a.status = T.COMPLETED
+    A._check_completions(app)
+    b.status, b.error = T.PAUSED, "Torrent engine stopped — Resume to continue"
+    A._check_completions(app)
+    assert asked == ["Shut down PC", "Shut down PC"], "not asked after the engine stopped it"
+
+
+def test_a_pause_the_user_asked_for_does_not_arm_it():
+    """The user is at the PC then - and a paused one was parked on purpose."""
+    import task as T
+    from gui2.app import DownloadAppV2 as A
+    a = T.DownloadTask("https://e.test/a.bin", "C:/dl/a.bin", filename="a.bin")
+    asked = []
+    app = _completions_app([a], asked)
+    a.status = T.DOWNLOADING
+    A._check_completions(app)
+    a.request_pause()
+    a.status = T.PAUSED
+    A._check_completions(app)
+    assert asked == []

@@ -1173,6 +1173,8 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
             self._announced = {}
         if self._completed_seen is None:           # seed on first tick; no popups on restore
             self._completed_seen, self._errored_seen = done, errd
+            self._busy_seen = {t.id for t in self.queue.tasks
+                               if t.status in (T.DOWNLOADING, T.QUEUED, T.SCHEDULED)}
             self._announced = {t.id: t.completed_at for t in self.queue.tasks
                                if t.status == T.COMPLETED}
             return
@@ -1272,7 +1274,16 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         # The app's own update is none of them: its finish put the countdown
         # over the "Update ready" question (2026-11-11).
         ours = {t.id for t in self.queue.tasks if self._is_update(t)}
-        newly_ended = bool(fresh - ours) or bool(errd - self._errored_seen - ours)
+        # one its engine stopped - Paused with no pause asked: "Torrent engine
+        # stopped - Resume to continue" - has ended too, and the PC stayed on
+        # all night after it (B31); a pause the user asked for has not
+        was_busy = getattr(self, "_busy_seen", set())
+        stopped = {t.id for t in self.queue.tasks
+                   if t.status == T.PAUSED and not t.pause_requested and t.id in was_busy}
+        self._busy_seen = {t.id for t in self.queue.tasks
+                           if t.status in (T.DOWNLOADING, T.QUEUED, T.SCHEDULED)}
+        newly_ended = (bool(fresh - ours) or bool(errd - self._errored_seen - ours)
+                       or bool(stopped - ours))
         self._completed_seen, self._errored_seen = done, errd
         if newly_ended and wc in ("Shut down PC", "Sleep"):
             self._maybe_power_off(wc)
