@@ -1053,7 +1053,9 @@ def parse_torrent_files(path):
                 out.append(("/".join(parts), int(f[b"length"])))
             return out
         return [(dec(info[b"name"]), int(info.get(b"length", 0)))]   # single file
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, AttributeError):
+        # AttributeError: a path written as a string (its parts are ints) or
+        # a name that is a number - it escaped to the add and the engine (B41)
         return []
 
 
