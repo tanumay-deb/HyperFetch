@@ -72,7 +72,10 @@ class QueueManager:
             return
         line = sorted(self._heap)
         mine = T.number_key(task)
-        at = next((i for i, t in enumerate(line) if T.number_key(t) > mine), len(line))
+        # after the last waiting one with a lower number: in a line moved by
+        # hand the first higher number can be the one put at the top, and the
+        # resumed one went in ahead of it and of lower numbers (B42)
+        at = 1 + max((i for i, t in enumerate(line) if T.number_key(t) < mine), default=-1)
         line.insert(at, task)
         for rank, t in enumerate(line):
             t.priority = rank

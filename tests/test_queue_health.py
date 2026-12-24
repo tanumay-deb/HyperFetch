@@ -189,3 +189,23 @@ def test_a_running_torrent_can_ask_whether_someone_better_waits(monkeypatch):
         assert getattr(first, "_better_waiting", None) is None, "the hook outlived its run"
     finally:
         q.shutdown()
+
+
+def test_a_resumed_download_keeps_to_a_line_moved_by_hand():
+    """#1-#4 waiting, #4 moved to the top: [#4, #1, #2, #3]. #2 paused and
+    resumed went in before the first higher number - the hand-moved #4 at
+    the top - and started next, ahead of #4 and #1 (B42)."""
+    one, two, three, four = (_tor(n, i) for i, n in enumerate(("one", "two", "three", "four"), 1))
+    q = _qm()
+    try:
+        with q.cond:
+            for t in (one, two, three, four):
+                q._push(t)
+        q.move(four, "top")
+        with q.cond:
+            q._drop_from_heap(two)               # paused
+            q._push(two)                         # resumed
+            line = [t.filename for t in sorted(q._heap)]
+        assert line == ["four", "one", "two", "three"]
+    finally:
+        q.shutdown()
