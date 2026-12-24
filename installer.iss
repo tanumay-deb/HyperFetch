@@ -102,6 +102,38 @@ Name: "{userstartup}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: startup
 Filename: "{app}\{#AppExe}"; Description: "Launch {#AppName}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+const
+  MagnetCommand = 'Software\Classes\magnet\shell\open\command';
+  SavedHandler = 'Software\{#AppName}';
+
+// The magnet: handler there before ours - another torrent app's - is kept at
+// install and put back at uninstall: the uninstall deleted the whole magnet
+// key, and magnet links opened nothing until that app was repaired (B51).
+// Ours is no one's to keep: an update installs over it.
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Old: String;
+begin
+  if (CurStep = ssInstall) and WizardIsTaskSelected('assoc') then
+    if RegQueryStringValue(HKA, MagnetCommand, '', Old) and (Old <> '')
+       and (Pos(Lowercase('{#AppExe}'), Lowercase(Old)) = 0) then
+      RegWriteStringValue(HKA, SavedHandler, 'PreviousMagnet', Old);
+end;
+
+procedure RestoreMagnet();
+var
+  Old: String;
+begin
+  if RegQueryStringValue(HKA, SavedHandler, 'PreviousMagnet', Old) then
+  begin
+    RegWriteStringValue(HKA, 'Software\Classes\magnet', '', 'URL:magnet');
+    RegWriteStringValue(HKA, 'Software\Classes\magnet', 'URL Protocol', '');
+    RegWriteStringValue(HKA, MagnetCommand, '', Old);
+    RegDeleteValue(HKA, SavedHandler, 'PreviousMagnet');
+    RegDeleteKeyIfEmpty(HKA, SavedHandler);
+  end;
+end;
+
 // After a normal uninstall, the feedback form, with "Uninstalling" and the
 // version filled in. Through explorer.exe, so the browser runs as the user
 // and not with the uninstaller's admin rights (ShellExecAsOriginalUser is not
@@ -110,6 +142,8 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   ResultCode: Integer;
 begin
+  if CurUninstallStep = usPostUninstall then
+    RestoreMagnet();
   if (CurUninstallStep = usPostUninstall) and not UninstallSilent and ('{#FeedbackUrl}' <> '') then
     Exec(ExpandConstant('{win}\explorer.exe'), '"{#FeedbackUrl}{#AppVersion}"', '',
          SW_SHOWNORMAL, ewNoWait, ResultCode);
