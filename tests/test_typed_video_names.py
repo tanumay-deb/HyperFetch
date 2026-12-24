@@ -611,3 +611,32 @@ def test_with_the_real_ytdlp_a_second_video_yt_dlp_fetches_itself_is_its_own(
     assert tb.save_path != ta.save_path
     assert open(ta.save_path, "rb").read() == a
     assert open(tb.save_path, "rb").read() == b
+
+
+def test_with_the_real_ytdlp_a_video_written_elsewhere_never_names_a_file_at_home(
+        real_ytdlp, video_page, media_server, make_payload, tmp_path, queue, monkeypatch):
+    """With "Keep unfinished downloads in" on, the name was made free in the
+    unfinished folder only: the task named the user's other video of that
+    title in the destination while it ran and once paused, and Delete from
+    disk would have removed it (B15)."""
+    from test_ytdlp_parallel import _start, _wait_for
+    monkeypatch.setattr(utils, "INCOMPLETE_DIR", str(tmp_path / "unfinished"))
+    out = tmp_path / "dl"
+    data = media_server.put("media/v.mp4", make_payload(SIZE), etag='"v"')
+    t = _page_task(video_page("/watch/v", media_server.url("media/v.mp4")), out, queue)
+    theirs = out / (TITLE + " (1).mp4")         # the generic extractor's title
+    theirs.write_bytes(b"the user's other video")
+    media_server.rate = 1024 * 1024
+    th = _start(t, segments=1)           # yt-dlp fetches it itself
+    assert _wait_for(lambda: t.downloaded >= SIZE // 4), "never got going"
+    assert os.path.normcase(t.save_path) != os.path.normcase(str(theirs)), "while it runs"
+    t.request_pause()
+    th.join(10)
+    assert t.status == T.PAUSED, t.error
+    assert os.path.normcase(t.save_path) != os.path.normcase(str(theirs)), "once paused"
+    media_server.rate = 0
+    t.clear_pause()
+    Downloader(t, segments=1).run()
+    assert t.status == T.COMPLETED, t.error
+    assert theirs.read_bytes() == b"the user's other video"
+    assert open(t.save_path, "rb").read() == data

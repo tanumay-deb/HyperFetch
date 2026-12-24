@@ -882,8 +882,10 @@ class YtDlpDownloader:
         if self.t.unfinished_in:
             # written in the unfinished-downloads folder, moved home when it
             # is done: the task names its destination, filed as ever
-            name = self._free_name(ydl, info, name)
+            # free here AND at home: the task names its home, and a file of
+            # the name there was the user's other video (B15)
             self._final_dir = _category_folder(self.t, name) or self._final_dir
+            name = self._free_name(ydl, info, name, also=self._final_dir)
             take_name(self.t, os.path.join(self._final_dir, os.path.basename(name)),
                       info.get("filesize") or info.get("filesize_approx") or 0)
             log.info("yt-dlp named it: %s", self.t.filename)
@@ -897,7 +899,7 @@ class YtDlpDownloader:
         take_name(self.t, name, info.get("filesize") or info.get("filesize_approx") or 0)
         log.info("yt-dlp named it: %s", self.t.filename)
 
-    def _free_name(self, ydl, info, name):
+    def _free_name(self, ydl, info, name, also=""):
         """`name`, or the first free one beside it: taken when a file has it -
         another video of the same title, which yt-dlp takes for this one ("has
         already been downloaded"): the download finished at once, fetched
@@ -905,13 +907,16 @@ class YtDlpDownloader:
         another run is writing it now (_CLAIMED, B13). The name is this run's
         until it ends. Not a playlist's entry: re-running one skips what is
         there on purpose. yt-dlp is given a free name as the field
-        hyperfetch_name (CHOSEN), never as template text."""
+        hyperfetch_name (CHOSEN), never as template text. `also`: a folder
+        the name must be free in too - its home, for a video written in the
+        unfinished-downloads folder (B15)."""
         if info.get("playlist_index") is not None:
             return name
         mine = self.t.id
 
         def taken(p):
-            return os.path.exists(p) or _CLAIMED.get(_key(p), mine) != mine
+            return any(os.path.exists(q) or _CLAIMED.get(_key(q), mine) != mine
+                       for q in [p] + ([os.path.join(also, os.path.basename(p))] if also else []))
 
         base, ext = os.path.splitext(os.path.basename(name))
         here = os.path.dirname(name) or "."
@@ -929,8 +934,9 @@ class YtDlpDownloader:
                     got = ydl.prepare_filename(info) or name
                 except Exception as e:
                     log.debug("yt-dlp: no free name for %s: %s", name, e)
-            _CLAIMED[_key(got)] = mine
-            self._claims.add(_key(got))
+            for q in [got] + ([os.path.join(also, os.path.basename(got))] if also else []):
+                _CLAIMED[_key(q)] = mine
+                self._claims.add(_key(q))
         return got
 
     def _release_names(self):
