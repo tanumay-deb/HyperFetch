@@ -220,3 +220,12 @@ def test_forgetting_takes_the_token_back_from_an_install_that_holds_it(tmp_path,
     assert c.post("/focus", json={"token": new}).status_code == 200
     asked = c.post("/pair/request", json={"code": "4821"}, headers={"Origin": FF})
     assert asked.get_json().get("status") == "pending", "it has to ask again"
+
+
+def test_a_token_with_a_stray_character_is_refused_not_a_crash():
+    """hmac.compare_digest raises on a str that is not ASCII: the route
+    answered 500, the popup read that as "paired" and nothing re-paired
+    (B43). A 401 is what makes the extension pair again."""
+    c = create_app(_FakeQueue(), ".", token="SECRET").test_client()
+    for bad in ("SECRÉT", "SECRET\u200b"):
+        assert c.post("/focus", json={"token": bad}).status_code == 401, repr(bad)

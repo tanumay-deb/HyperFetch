@@ -366,7 +366,10 @@ def create_app(queue, save_dir, pending=None, token=None, pair_requests=None):
         presented = request.headers.get("X-HyperFetch-Token") or (data or {}).get("token")
         # constant-time compare
         import hmac
-        ok = bool(presented) and hmac.compare_digest(str(presented), str(expected))
+        # as bytes: compare_digest raises on a str that is not ASCII, and a
+        # token with a stray character answered 500, never 401 (B43)
+        ok = bool(presented) and hmac.compare_digest(str(presented).encode("utf-8"),
+                                                     str(expected).encode("utf-8"))
         if not ok:
             # A refusal used to be completely silent, so an extension holding a
             # stale token looked identical to an extension that was never
