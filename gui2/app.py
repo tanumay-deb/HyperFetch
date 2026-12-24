@@ -2039,6 +2039,20 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         else:                                   # Cancel / dialog dismissed
             e.ignore()
 
+    def _close_router_ports(self):
+        """Close the router port mappings this run opened (upnp.unmap). Only
+        Settings switching UPnP off did: one the router would only take with
+        no end outlived the app for good, and the laptop on the same network
+        was refused that port (B49). On a thread, waited for 3 s at most: a
+        router that does not answer must not hold up quitting."""
+        import sys
+        up = sys.modules.get("upnp")         # imported only once UPnP was used
+        if up is None or not getattr(up, "_held", None):
+            return
+        th = threading.Thread(target=up.unmap, name="upnp-close", daemon=True)
+        th.start()
+        th.join(3.0)
+
     def _shutdown(self, e):
         # Vanish first, tidy up after. Everything below runs on the GUI thread —
         # pausing tasks, stopping the scheduler, telling the aria2 daemon to
@@ -2071,6 +2085,7 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
             aria2d.DAEMON.shutdown(wait=0, force=False)
         except Exception:
             pass
+        self._close_router_ports()
         self.queue.wait_active(2.0)
         super().closeEvent(e)
         # End the application, not just the window. Qt quits by itself only
