@@ -28,7 +28,10 @@ def _resolve_color(color):
         return theme.MUTED
     if color == "accent":
         return theme.ACCENT
-    return color
+    # a palette colour by its name ("error", "warning"...): passed on as it
+    # is, QColor knew no such colour and the icon filled black (B47)
+    from gui2 import palette
+    return palette.COLORS.get(color, color)
 
 
 def themed_icon(name, color="text", size=18):

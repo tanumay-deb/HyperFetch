@@ -468,3 +468,16 @@ def test_delete_dialog_renders_themed_trash_icon():
     assert dlg.findChild(QLabel, "iconFallback") is None
     assert any(lbl.pixmap() and not lbl.pixmap().isNull()
                for lbl in dlg.findChildren(QLabel))
+
+
+def test_an_icon_asked_for_by_a_palette_colours_name_takes_that_colour():
+    """themed_icon("trash", "error"): "error" is no colour to QColor, and the
+    Delete dialog's icon filled black on the dark theme (B47)."""
+    from PySide6.QtWidgets import QApplication
+    from gui.icons import themed_icon
+    from gui2 import palette
+    QApplication.instance() or QApplication([])
+    img = themed_icon("trash", "error").pixmap(40, 40).toImage()
+    seen = {img.pixelColor(x, y).name() for x in range(40) for y in range(40)
+            if img.pixelColor(x, y).alpha() > 200}
+    assert seen and seen <= {palette.COLORS["error"].lower()}, seen
