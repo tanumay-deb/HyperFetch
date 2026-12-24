@@ -113,8 +113,30 @@ class ShortcutsMixin:
     def _sel_tasks(self):
         return [x for x in (self.queue.get_task(i) for i in self.list.selected_ids()) if x]
 
+    def _keyed(self):
+        """(button, tasks) for a key of the list's: what the keyboard is on.
+        The keys are shortcuts, and a shortcut fires before the focused
+        widget sees the key: Delete with the focus ring on b.zip removed the
+        selected a.zip, Space on b's checkbox paused a (B27). A box or button
+        in the list takes Space and Return itself (button set); a card the
+        ring is on is what the keys act on - all the selected when it is one
+        of them, as before."""
+        from PySide6.QtWidgets import QAbstractButton, QApplication
+        from gui2.download_card import DownloadCardWidget
+        w = QApplication.focusWidget()
+        if w is None or not self.list.isAncestorOf(w):
+            return None, self._sel_tasks()
+        card = w
+        while card is not None and not isinstance(card, DownloadCardWidget):
+            card = card.parentWidget()
+        button = w if isinstance(w, QAbstractButton) else None
+        if card is None or card.task_id in self.list.selected_ids():
+            return button, self._sel_tasks()
+        t = self.queue.get_task(card.task_id)
+        return button, [t] if t else []
+
     def _del_selected(self):
-        self._delete_tasks(self._sel_tasks())
+        self._delete_tasks(self._keyed()[1])
 
     def _delete_tasks(self, ts):
         """Confirm, then remove — the single entry point for deleting anything.
@@ -390,7 +412,11 @@ class ShortcutsMixin:
                 _time.sleep(delay)
 
     def _space_selected(self):
-        for t in self._sel_tasks():
+        button, ts = self._keyed()
+        if button is not None:
+            button.click()                  # the box or button the keyboard is on
+            return
+        for t in ts:
             if t.status == T.DOWNLOADING:
                 self.queue.pause_task(t)
             elif t.status in (T.PAUSED, T.ERROR, T.SCHEDULED):
@@ -398,7 +424,10 @@ class ShortcutsMixin:
         self._save_state(); self.refresh()
 
     def _enter_selected(self):
-        ts = self._sel_tasks()
+        button, ts = self._keyed()
+        if button is not None:
+            button.click()
+            return
         if len(ts) == 1:
             t = ts[0]
             self._open_file(t) if t.status == T.COMPLETED else self.drawer.open_for(t)
