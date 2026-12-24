@@ -15,7 +15,7 @@ from PySide6.QtGui import QPainter, QColor, QPainterPath, QPen
 
 import torrent as _torrent
 import utils
-from gui.theme import human_size, human_speed, fmt_eta
+from gui.theme import human_size, human_speed, fmt_eta, plain_tip
 from gui.icons import themed_icon
 from gui2.palette import COLORS, animations_on
 
@@ -137,7 +137,7 @@ class CompleteDialog(QDialog):
         # elide, never wrap: a long release name used to reflow into three lines
         # and push the whole popup taller
         name = ElideLabel(t.filename or "download")
-        name.setToolTip(t.filename or "")
+        name.setToolTip(plain_tip(t.filename or ""))
         name.setStyleSheet(f"font-size: 13px; font-weight:700; color:{COLORS['text']}; background:transparent;")
         size = QLabel(human_size(t.total_size or t.downloaded)); size.setStyleSheet(f"color:{COLORS['accent_text']}; font-weight: 600; font-size:11px; background:transparent;")
         nm.addWidget(name); nm.addWidget(size)

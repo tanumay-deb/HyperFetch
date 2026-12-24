@@ -47,6 +47,8 @@ class Toast(QFrame):
         col = QVBoxLayout(); col.setSpacing(1)
         t = QLabel(title); t.setStyleSheet("font-weight:700;background:transparent;")
         m = QLabel(msg); m.setWordWrap(True)
+        # names in it are text: a torrent's is the page's to write (B11)
+        t.setTextFormat(Qt.PlainText); m.setTextFormat(Qt.PlainText)
         m.setStyleSheet(f"color:{COLORS['muted']};font-size: {fpx(11)};background:transparent;")
         col.addWidget(t); col.addWidget(m)
         x = QPushButton(); x.setIcon(themed_icon("close", "muted")); x.setObjectName("iconbtn"); x.setFixedSize(22, 22)

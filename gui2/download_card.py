@@ -20,7 +20,7 @@ import plain_errors
 import task as T
 import utils
 import torrent as _torrent
-from gui.theme import human_size, human_speed, fmt_eta, humanize_age
+from gui.theme import human_size, human_speed, fmt_eta, humanize_age, plain_tip
 from gui.icons import themed_icon
 from gui2.palette import COLORS, animations_on, fpx
 from gui2.graphing import moving_avg, smooth_path
@@ -87,13 +87,16 @@ class ElideLabel(QLabel):
     def __init__(self, text="", parent=None):
         super().__init__(parent)
         self._full = text
+        # names and error lines as text, never markup (B11: a torrent's name
+        # is the page's to write, and markup loads the pictures it names)
+        self.setTextFormat(Qt.PlainText)
         self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self._elide()
 
     def setText(self, text):
         if text != self._full:
             self._full = text
-            self.setToolTip(text)
+            self.setToolTip(plain_tip(text))
             self._elide()
 
     def resizeEvent(self, e):

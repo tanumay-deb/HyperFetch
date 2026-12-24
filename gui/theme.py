@@ -249,6 +249,18 @@ QSplitter::handle:hover {{
 apply_theme("dark")   # default; the app re-applies the saved choice at startup
 
 
+def plain_tip(text):
+    """A tooltip that shows `text` as it is. Qt reads a tooltip that looks
+    like markup as markup, and loads the pictures it names - from another
+    machine's share too: a torrent's name is the page's to write (B11)."""
+    from PySide6.QtGui import Qt
+    s = "" if text is None else str(text)
+    if not Qt.mightBeRichText(s):
+        return s
+    import html
+    return "<p style='white-space:pre-wrap'>%s</p>" % html.escape(s)
+
+
 def human_size(n):
     # File SIZE is always bytes (GB/MB/KB), regardless of the speed-unit setting.
     #

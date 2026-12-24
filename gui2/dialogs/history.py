@@ -18,7 +18,7 @@ from gui2 import search as _search
 from gui2.palette import COLORS, fpx
 from gui2.dialogs.common import DialogHeader
 from gui.icons import themed_icon
-from gui.theme import human_size, humanize_age
+from gui.theme import human_size, humanize_age, plain_tip
 
 
 class _SortItem(QTableWidgetItem):
@@ -158,11 +158,11 @@ class HistoryDialog(QDialog):
             name.setData(Qt.UserRole, r)
             path = r.get("path", "")
             if path:
-                name.setToolTip(path)
+                name.setToolTip(plain_tip(path))
             missing = bool(path) and not os.path.exists(path)
             if missing:
                 name.setForeground(Qt.gray)
-                name.setToolTip(f"{path}\n(file no longer at this location)")
+                name.setToolTip(plain_tip(f"{path}\n(file no longer at this location)"))
             self.table.setItem(i, 0, name)
             self.table.setItem(i, 1, _SortItem(human_size(size), size))
             self.table.setItem(i, 2, QTableWidgetItem(r.get("category", "Other")))

@@ -20,7 +20,7 @@ import task as T
 from gui2.palette import COLORS, DIALOG_MARGIN, fpx
 from gui2.dialogs.common import DialogHeader
 from gui.icons import themed_icon
-from gui.theme import human_size
+from gui.theme import human_size, plain_tip
 
 _STATE_COLOR = {
     T.DOWNLOADING: COLORS["accent"], T.PAUSED: COLORS["warning"],
@@ -256,8 +256,8 @@ class QueueManagerDialog(QDialog):
         dot.setStyleSheet(f"color:{col};font-size:{fpx(11)};background:transparent;")
         h.addWidget(dot)
 
-        name = QLabel(t.filename or "download")
-        name.setToolTip(t.filename or "")
+        name = QLabel(t.filename or "download"); name.setTextFormat(Qt.PlainText)
+        name.setToolTip(plain_tip(t.filename or ""))
         name.setStyleSheet(f"color:{COLORS['text']};font-size:{fpx(11)};"
                            f"background:transparent;")
         # let long names shrink rather than widening the dialog

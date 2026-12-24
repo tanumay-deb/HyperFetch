@@ -31,7 +31,7 @@ import torrent as _torrent
 # Ceiling on any RPC issued from the GUI thread. Anything slower than this is
 # not worth freezing the window for; the next tick will try again.
 GUI_RPC_TIMEOUT = 1.5
-from gui.theme import human_size, human_speed, fmt_eta, humanize_age
+from gui.theme import human_size, human_speed, fmt_eta, humanize_age, plain_tip
 from gui.icons import themed_icon
 from gui2.palette import COLORS, fpx, motion
 
@@ -98,7 +98,8 @@ class SpeedGraph(QWidget):
 def _kv(label, value):
     row = QHBoxLayout()
     l = QLabel(label); l.setStyleSheet(f"color: {COLORS['muted']}; background: transparent;")
-    v = QLabel(value); v.setStyleSheet(f"color: {COLORS['text']}; font-weight: 600; background: transparent;")
+    v = QLabel(value); v.setTextFormat(Qt.PlainText)
+    v.setStyleSheet(f"color: {COLORS['text']}; font-weight: 600; background: transparent;")
     v.setWordWrap(True); v.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
     row.addWidget(l); row.addStretch(); row.addWidget(v)
     return row, v
@@ -171,12 +172,13 @@ class _FileRow(QWidget):
         h.addWidget(self.icon)
         
         self.lbl_name = QLabel(name); self.lbl_name.setStyleSheet(f"color: {COLORS['text']}; font-weight: 600; font-size: {fpx(12)}; background: transparent; border: none;")
+        self.lbl_name.setTextFormat(Qt.PlainText)
         self.lbl_name.setMinimumWidth(150); self.lbl_name.setWordWrap(False)
         from PySide6.QtGui import QFontMetrics
         fm = QFontMetrics(self.lbl_name.font())
         elided = fm.elidedText(name, Qt.ElideMiddle, 300)
         self.lbl_name.setText(elided)
-        self.lbl_name.setToolTip(name)
+        self.lbl_name.setToolTip(plain_tip(name))
         h.addWidget(self.lbl_name, 1)
         
         self.lbl_size = QLabel(size); self.lbl_size.setFixedWidth(60)
@@ -249,7 +251,7 @@ class DetailsDrawer(QFrame):
         self.h_icon = QLabel(); self.h_icon.setStyleSheet("background: transparent;")
         self.h_icon.setPixmap(themed_icon("document", "text").pixmap(18, 18))
         self.h_name = QLabel(""); self.h_name.setStyleSheet(f"font-weight: 800; font-size: {fpx(14)}; background: transparent;")
-        self.h_name.setWordWrap(True)
+        self.h_name.setWordWrap(True); self.h_name.setTextFormat(Qt.PlainText)
         self.h_name.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self._pinned = False
         self.pin_btn = QPushButton("📌"); self.pin_btn.setFixedSize(28, 28)
@@ -521,7 +523,7 @@ class DetailsDrawer(QFrame):
         if not urls:
             urls = [u for u in getattr(self, "_static_trackers", []) or []]
         for u in urls:
-            l = QLabel(str(u)); l.setWordWrap(True)
+            l = QLabel(str(u)); l.setWordWrap(True); l.setTextFormat(Qt.PlainText)
             l.setTextInteractionFlags(Qt.TextSelectableByMouse)
             l.setStyleSheet(f"color:{COLORS['text']}; font-size:{fpx(11)};"
                             " font-family: Consolas, monospace; background:transparent;")
@@ -734,7 +736,7 @@ class DetailsDrawer(QFrame):
                 f = name.font(); f.setBold(True); name.setFont(f)
                 name.setForeground(QColor(COLORS["accent"]))
             val = QTableWidgetItem(str(v))
-            val.setToolTip(str(v))
+            val.setToolTip(plain_tip(v))
             self.h_table.setItem(i, 0, name)
             self.h_table.setItem(i, 1, val)
 
@@ -1103,7 +1105,7 @@ class DetailsDrawer(QFrame):
         icon = QLabel(); icon.setPixmap(themed_icon("folder", COLORS["warning"]).pixmap(16, 16))
         from gui2.download_card import ElideLabel
         lbl = ElideLabel(name); lbl.setStyleSheet("background: transparent;")
-        lbl.setToolTip(name)
+        lbl.setToolTip(plain_tip(name))
         h.addWidget(arrow)
         h.addWidget(cb)
         h.addWidget(icon)
@@ -1501,7 +1503,7 @@ class DetailsDrawer(QFrame):
             lay.addStretch()
             return
         for text, mono in lines:
-            l = QLabel(text); l.setWordWrap(True)
+            l = QLabel(text); l.setWordWrap(True); l.setTextFormat(Qt.PlainText)
             # selectable so users can highlight + Ctrl+C an error / URL / header
             l.setTextInteractionFlags(Qt.TextSelectableByMouse | Qt.TextSelectableByKeyboard)
             l.setCursor(Qt.IBeamCursor)
@@ -1750,7 +1752,7 @@ class DetailsDrawer(QFrame):
         fm = QFontMetrics(self.ov_path.font())
         self.ov_path.setWordWrap(False)
         self.ov_path.setText(fm.elidedText(self._full_path, Qt.ElideMiddle, 250) if self._full_path else "—")
-        self.ov_path.setToolTip(self._full_path)
+        self.ov_path.setToolTip(plain_tip(self._full_path))
         self.ov_created.setText(humanize_age(getattr(t, "added", 0)) or "—")
 
         # Network facts that don't change mid-download
@@ -1820,7 +1822,7 @@ class DetailsDrawer(QFrame):
             # name was being cut off mid-character with no ellipsis
             from gui2.download_card import ElideLabel
             lbl = ElideLabel(name); lbl.setStyleSheet("background: transparent;")
-            lbl.setToolTip(name)
+            lbl.setToolTip(plain_tip(name))
             h.addWidget(cb)
             h.addWidget(icon)
             h.addWidget(lbl, 1)
