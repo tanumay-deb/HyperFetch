@@ -564,3 +564,28 @@ def test_with_the_real_ytdlp_a_second_video_of_one_title_is_its_own(
     assert tb.save_path != ta.save_path
     assert open(ta.save_path, "rb").read() == a
     assert open(tb.save_path, "rb").read() == b
+
+
+def test_with_the_real_ytdlp_two_videos_of_one_title_at_once_are_two_files(
+        real_ytdlp, video_page, media_server, make_payload, tmp_path, queue):
+    """Only a file on disk made a name taken: two videos of one title that
+    ran together took one name, and one file was left with bytes of both,
+    both cards Completed (B13, measured 2026-12-21)."""
+    import threading
+    out = tmp_path / "dl"
+    a = media_server.put("media/a.mp4", make_payload(SIZE), etag='"a"')
+    b = media_server.put("media/b.mp4", make_payload(SIZE)[::-1], etag='"b"')
+    media_server.rate = SIZE // 2           # a connection: 2 s for the whole file
+    ta = _page_task(video_page("/watch/a", media_server.url("media/a.mp4")), out, queue)
+    tb = _page_task(video_page("/watch/b", media_server.url("media/b.mp4")), out, queue)
+    runs = [threading.Thread(target=Downloader(t, segments=4).run) for t in (ta, tb)]
+    for th in runs:
+        th.start()
+    for th in runs:
+        th.join(60)
+
+    assert (ta.status, tb.status) == (T.COMPLETED, T.COMPLETED), (ta.error, tb.error)
+    assert ta.save_path != tb.save_path
+    assert open(ta.save_path, "rb").read() == a
+    assert open(tb.save_path, "rb").read() == b
+    assert len(os.listdir(out)) == 2, os.listdir(out)

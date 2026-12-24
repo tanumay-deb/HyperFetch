@@ -313,6 +313,15 @@ def _ffmpeg_dir():
 # to their titles.
 TITLED = "%(title)s.%(ext)s"
 CHOSEN = "%(hyperfetch_name,title)s.%(ext)s"
+# The names videos that run now were given, and whose: a name is taken while
+# another run writes it, not only once a file has it. Two videos of one title
+# that ran together took one name and wrote one file (B13).
+_CLAIMED = {}                   # normcased path -> the task id whose run has it
+_CLAIM_LOCK = threading.Lock()
+
+
+def _key(path):
+    return os.path.normcase(os.path.abspath(path))
 
 
 def _named(t, info):
@@ -800,6 +809,7 @@ class YtDlpDownloader:
         self.segments = segments
         self._fetched = ""              # the file the engine finished, if it did
         self._settled = False           # named and filed already, this run
+        self._claims = set()            # names this run holds (_CLAIMED)
         self._moved = False             # ...into another folder than it began in
         # where the finished video goes (run() and _settle say it again)
         self._final_dir = os.path.dirname(dtask.save_path or "") or "."
@@ -887,29 +897,48 @@ class YtDlpDownloader:
         take_name(self.t, name, info.get("filesize") or info.get("filesize_approx") or 0)
         log.info("yt-dlp named it: %s", self.t.filename)
 
-    @staticmethod
-    def _free_name(ydl, info, name):
-        """`name`, or the first free one beside it when a file of that name is
-        there already: another video of the same title, which yt-dlp takes for
-        this one ("has already been downloaded") - the download finished at
-        once, fetched nothing, and pointed at the other video's file
-        (2026-11-02). Not a playlist's entry: re-running one skips what is
-        there on purpose. yt-dlp is given the free name as the field
+    def _free_name(self, ydl, info, name):
+        """`name`, or the first free one beside it: taken when a file has it -
+        another video of the same title, which yt-dlp takes for this one ("has
+        already been downloaded"): the download finished at once, fetched
+        nothing, and pointed at the other video's file (2026-11-02) - or when
+        another run is writing it now (_CLAIMED, B13). The name is this run's
+        until it ends. Not a playlist's entry: re-running one skips what is
+        there on purpose. yt-dlp is given a free name as the field
         hyperfetch_name (CHOSEN), never as template text."""
-        if not os.path.exists(name) or info.get("playlist_index") is not None:
+        if info.get("playlist_index") is not None:
             return name
-        import utils
-        templates = (getattr(ydl, "params", None) or {}).get("outtmpl")
-        if not isinstance(templates, dict) or "default" not in templates:
-            return name
-        free = utils.unique_path(os.path.dirname(name) or ".", os.path.basename(name))
-        templates["default"] = os.path.join(os.path.dirname(templates["default"]), CHOSEN)
-        info["hyperfetch_name"] = os.path.splitext(os.path.basename(free))[0]
-        try:
-            return ydl.prepare_filename(info) or name
-        except Exception as e:
-            log.debug("yt-dlp: no free name for %s: %s", name, e)
-            return name
+        mine = self.t.id
+
+        def taken(p):
+            return os.path.exists(p) or _CLAIMED.get(_key(p), mine) != mine
+
+        base, ext = os.path.splitext(os.path.basename(name))
+        here = os.path.dirname(name) or "."
+        with _CLAIM_LOCK:
+            free, n = name, 0
+            while taken(free):
+                n += 1
+                free = os.path.join(here, "%s (%d)%s" % (base, n, ext))
+            got = name
+            templates = (getattr(ydl, "params", None) or {}).get("outtmpl")
+            if free != name and isinstance(templates, dict) and "default" in templates:
+                templates["default"] = os.path.join(os.path.dirname(templates["default"]), CHOSEN)
+                info["hyperfetch_name"] = os.path.splitext(os.path.basename(free))[0]
+                try:
+                    got = ydl.prepare_filename(info) or name
+                except Exception as e:
+                    log.debug("yt-dlp: no free name for %s: %s", name, e)
+            _CLAIMED[_key(got)] = mine
+            self._claims.add(_key(got))
+        return got
+
+    def _release_names(self):
+        with _CLAIM_LOCK:
+            for k in self._claims:
+                if _CLAIMED.get(k) == self.t.id:
+                    del _CLAIMED[k]
+            self._claims.clear()
 
     def _work_dir(self):
         """The folder yt-dlp writes this video in: the unfinished-downloads
@@ -1000,6 +1029,12 @@ class YtDlpDownloader:
         raise _Failed()
 
     def run(self):
+        try:
+            self._run()
+        finally:
+            self._release_names()       # the name is free for others once it ends
+
+    def _run(self):
         self.t.status = T.DOWNLOADING
         self.t.error = ""
         self.t.meta_failed = False      # a page that would not read while it waited
