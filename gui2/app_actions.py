@@ -63,9 +63,11 @@ class ActionsMixin:
             self.drawer.open_for(t)
             return
         elif action == "delete":
-            # drawer quick-action: same confirm dialog as the bulk bar
+            # drawer quick-action: same confirm dialog as the bulk bar, about
+            # this download - not the list's selection, which keeps only ones
+            # with a card: filtered out of view, the click did nothing (B30)
             self.list.set_selection({t.id})
-            self._del_selected()
+            self._delete_tasks([t])
             if not self.queue.get_task(t.id):        # actually removed
                 self.drawer.close_drawer()
             return
