@@ -162,7 +162,7 @@ class SettingsMixin:
         tab, pinned, folds = d.tabs.currentIndex(), d._pinned, d._folds
         update = (sb._update_text, sb.btn_update.isEnabled())
         graph = (sb.graph._hist, sb.graph._max)
-        pill, sort, sort_at = self.pill_group.checkedId(), self.sort.text(), self._last_sort_idx
+        sort, sort_at = self.sort.text(), self._last_sort_idx
         search, picked = self.search.text(), self.list.selected_ids()
         scroll = self.list.verticalScrollBar().value()
         for toast in self._toasts.items:
@@ -182,8 +182,7 @@ class SettingsMixin:
             self._sidebar_target = 72
             self.sidebar.set_collapsed(True)
             self.sidebar.setFixedWidth(72)
-        if pill >= 0:
-            self.pill_group.button(pill).setChecked(True)
+        self._sync_pills()                            # the pill the filter says
         self.sort.setText(sort)
         self._last_sort_idx = sort_at
         self.search.setText(search)

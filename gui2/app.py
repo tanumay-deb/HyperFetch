@@ -769,7 +769,21 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
     def _set_filter(self, key):
         self._filter = key
         self.sidebar.set_active(self._filter)
+        self._sync_pills()
         self.refresh()
+
+    def _sync_pills(self):
+        """The status pill that says the filter, or none for a category: a
+        filter set by the sidebar, the palette or a start with a saved one
+        left "All" lit over a filtered list (B29)."""
+        b = self.pills.get(self._filter)
+        if b is not None:
+            b.setChecked(True)
+            return
+        self.pill_group.setExclusive(False)       # an exclusive group keeps one lit
+        for p in self.pills.values():
+            p.setChecked(False)
+        self.pill_group.setExclusive(True)
 
     def _on_search(self, text):
         self._search = text.strip().lower()
