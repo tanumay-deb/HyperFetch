@@ -504,9 +504,16 @@ def finalize_download(temp_path, dest_path, free_name=True):
     except OSError:
         try:
             if os.path.exists(staged):
-                os.remove(staged)
+                if (not os.path.exists(temp_path) and size >= 0
+                        and os.path.getsize(staged) == size):
+                    # the only copy, whole: back where a retry looks (B10 -
+                    # it was deleted, and Resume started from nothing)
+                    shutil.move(staged, temp_path)
+                else:
+                    os.remove(staged)
         except OSError:
-            pass
+            logging.getLogger("hyperfetch.downloader").warning(
+                "could not put %s back after a failed finish", os.path.basename(staged))
         raise
 
 def saved_at(task, path):

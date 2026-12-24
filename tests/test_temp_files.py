@@ -268,6 +268,27 @@ def test_a_move_that_failed_with_its_source_still_there_can_be_tried_again(tmp_p
     assert not os.path.exists(dest) and not glob.glob(dest + "*.hfmove")
 
 
+@pytest.mark.parametrize("free_name", [True, False])
+def test_a_failed_last_rename_keeps_the_only_copy(tmp_path, monkeypatch, free_name):
+    """The temp file is moved to its staging name first; when the rename onto
+    the real name then failed (a player holding the old file, a scanner the
+    new one), the staged copy - by then the only one - was deleted, and
+    Resume started from nothing (B10, measured 2026-12-21)."""
+    temp, dest = _finished(tmp_path, b"y" * 5000)
+    real_replace = os.replace
+
+    def replace(src, dst):
+        if os.path.normcase(dst) == os.path.normcase(dest):
+            raise PermissionError(13, "Access is denied", dst)
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", replace)
+    with pytest.raises(OSError):
+        utils.finalize_download(temp, dest, free_name=free_name)
+    assert open(temp, "rb").read() == b"y" * 5000, "the download is gone"
+    assert not os.path.exists(dest) and not glob.glob(dest + "*.hfmove")
+
+
 def test_a_temp_file_that_is_not_there_is_still_a_failure(tmp_path):
     dest = tmp_path / "file.bin"
     with pytest.raises(OSError):
