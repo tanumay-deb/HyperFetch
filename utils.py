@@ -1109,15 +1109,47 @@ RUNS_CODE = {".exe", ".msi", ".msp", ".com", ".bat", ".cmd", ".scr", ".pif", ".c
              ".msc", ".jar", ".js", ".jse", ".vbs", ".vbe", ".wsf", ".wsh", ".ps1",
              ".hta", ".lnk", ".url", ".reg", ".inf", ".scf", ".chm", ".gadget",
              ".appref-ms", ".application", ".appx", ".appxbundle", ".msix",
-             ".msixbundle"}
+             ".msixbundle",
+             # through a file association, not PATHEXT: python.org's Python
+             # opens .py/.pyw/.pyz in py.exe/pyw.exe - .pyw with no window (B38)
+             ".py", ".pyw", ".pyz", ".pyzw", ".msu", ".appinstaller", ".wsc",
+             ".sct", ".ws", ".mst", ".diagcab", ".settingcontent-ms"}
+
+# Programs that run what they open: a type Windows opens in one of these is code
+_INTERPRETERS = {"py.exe", "pyw.exe", "python.exe", "pythonw.exe", "wscript.exe",
+                 "cscript.exe", "mshta.exe", "powershell.exe", "pwsh.exe", "node.exe",
+                 "perl.exe", "ruby.exe", "rubyw.exe", "java.exe", "javaw.exe", "php.exe",
+                 "bash.exe", "wsl.exe", "autohotkey.exe", "autohotkey64.exe",
+                 "autoit3.exe"}
+
+
+def _associated_program(ext):
+    """The program Windows opens files of type `ext` in, or ""."""
+    if sys.platform != "win32" or not ext:
+        return ""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        size = wintypes.DWORD(1024)
+        buf = ctypes.create_unicode_buffer(1024)
+        # ASSOCF_NONE, ASSOCSTR_EXECUTABLE
+        if ctypes.windll.shlwapi.AssocQueryStringW(0, 2, ext, None, buf, ctypes.byref(size)):
+            return ""
+        return buf.value
+    except (AttributeError, OSError):
+        return ""
 
 
 def runs_code(path):
     """Whether Windows would run this file, rather than open it, when it is
-    started: a program, a script, an installer, a shortcut."""
+    started: a program, a script, an installer, a shortcut - or a type it
+    opens in an interpreter (_INTERPRETERS), whatever the list says (B38)."""
     ext = os.path.splitext(path or "")[1].lower()
+    if not ext:
+        return False
     pathext = {e.strip().lower() for e in os.environ.get("PATHEXT", "").split(";")}
-    return bool(ext) and (ext in RUNS_CODE or ext in pathext)
+    return (ext in RUNS_CODE or ext in pathext
+            or os.path.basename(_associated_program(ext)).lower() in _INTERPRETERS)
 
 
 def mark_from_internet(path, cap=2000):
