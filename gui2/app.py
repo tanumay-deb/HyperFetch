@@ -1519,11 +1519,14 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         queues = list(self.queue.queues.keys()) or ["Main"]
         if url and (not ask or self._extras.get("skip_new_download_dialog")):
             v = self._quick_values(url, suggested, headers)
-            # nothing was shown, so say something: an invisible add is
-            # indistinguishable from a click that did not register
-            self._toasts.show("info", "Added", _display_name(url, v["filename"]))
+            before = len(self.queue.tasks)
             DownloadAppV2._continue_add_download(
                 self, v, url, suggested, ask, hls_master, orig_url)
+            # nothing was shown, so say something: an invisible add is
+            # indistinguishable from a click that did not register - once it
+            # is in: said first, a duplicate read "Added" too (B45)
+            if len(self.queue.tasks) > before:
+                self._toasts.show("info", "Added", _display_name(url, v["filename"]))
             return
         dlg = NewDownloadDialog(self if isinstance(self, QWidget) else None,
                                 self.save_dir, queues, self.segments,

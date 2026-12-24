@@ -347,3 +347,17 @@ def test_bytes_that_are_not_a_torrent_are_nobodys(junk):
     assert torrent.trackers_in(junk) == []
     assert torrent.with_trackers_first(junk, [NEW]) == junk
     assert torrent.keep_torrent(junk) == ("", "")
+
+
+def test_added_is_said_only_for_what_was_added(window, tmp_path):
+    """The quiet add said "Added" before it decided: a link already in the
+    list read "Added", then "Already in the list" (B45)."""
+    window.save_dir = str(tmp_path)
+    window._extras["skip_new_download_dialog"] = False
+    from gui2.app import DownloadAppV2
+    DownloadAppV2._add_download(window, "https://x.test/f.zip", "", None, ask=False)
+    assert [t[1] for t in window.toasts] == ["Added"]
+    window.toasts.clear()
+    DownloadAppV2._add_download(window, "https://x.test/f.zip", "", None, ask=False)
+    said = [t[1] for t in window.toasts]
+    assert "Added" not in said and "Already in the list" in said, said
