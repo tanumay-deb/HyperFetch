@@ -203,7 +203,10 @@ function collectLinks(scope) {
     if (!raw) return;
     let url = raw;
     if (!url.startsWith("magnet:")) {
-      try { url = new URL(raw, location.href).href; } catch (e) { return; }
+      // against the document's base, as the browser resolves the link: a
+      // <base href> (single-page apps, file listings) is not the page's
+      // address, and the link sent was not the file (B24)
+      try { url = new URL(raw, document.baseURI || location.href).href; } catch (e) { return; }
       if (!/^https?:/i.test(url)) return;      // no blob:, data:, javascript:
       if (!GRAB_EXT.test(url)) return;
     }

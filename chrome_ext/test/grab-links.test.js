@@ -34,9 +34,9 @@ const PAGE = `<!DOCTYPE html><html><body>
   <a href="https://cdn.x/full.png"><img src="https://cdn.x/thumb.png"></a>
 </body></html>`;
 
-function makeEnv() {
-  const dom = new JSDOM(PAGE, {
-    url: 'https://example.com/page', pretendToBeVisual: true,
+function makeEnv(page = PAGE, url = 'https://example.com/page') {
+  const dom = new JSDOM(page, {
+    url, pretendToBeVisual: true,
     runScripts: 'outside-only',
   });
   const win = dom.window;
@@ -145,6 +145,30 @@ async function grab(state, scope) {
     assert.deepStrictEqual(got, ['inside.zip'],
       'selection scope should only see links inside the selection');
     console.log('  ok  selection scope is limited to the selection');
+  }
+
+  // ---- a page with <base href> --------------------------------------------
+  // The browser resolves a link against document.baseURI, which <base href>
+  // sets (single-page apps, file listings); the panel resolved it against
+  // the page's address and sent a link that is not the file (B24).
+  {
+    const BASE = `<!DOCTYPE html><html><head><base href="https://example.com/"></head><body>
+      <a href="assets/manual.pdf">manual</a>
+      <div id="sel"><a href="files/inside.zip">inside</a></div></body></html>`;
+    let { win, state } = makeEnv(BASE, 'https://example.com/docs/guide');
+    await grab(state, 'all');
+    const urls = rows(win).map((r) => r.querySelector('.nm').title);
+    assert.ok(urls.includes('https://example.com/assets/manual.pdf'),
+      'resolved against the page, not its <base href>: ' + urls.join(', '));
+    ({ win, state } = makeEnv(BASE, 'https://example.com/docs/guide'));
+    const range = win.document.createRange();
+    range.selectNodeContents(win.document.getElementById('sel'));
+    win.getSelection().removeAllRanges();
+    win.getSelection().addRange(range);
+    await grab(state, 'selection');
+    assert.deepStrictEqual(rows(win).map((r) => r.querySelector('.nm').title),
+      ['https://example.com/files/inside.zip'], 'the selection, too');
+    console.log('  ok  links are resolved against the page\'s <base href>');
   }
 
   // ---- nothing to show -----------------------------------------------------
