@@ -1148,8 +1148,9 @@ def runs_code(path):
     if not ext:
         return False
     pathext = {e.strip().lower() for e in os.environ.get("PATHEXT", "").split(";")}
+    import ntpath                   # the program is a Windows path, whatever runs this
     return (ext in RUNS_CODE or ext in pathext
-            or os.path.basename(_associated_program(ext)).lower() in _INTERPRETERS)
+            or ntpath.basename(_associated_program(ext)).lower() in _INTERPRETERS)
 
 
 def mark_from_internet(path, cap=2000):
