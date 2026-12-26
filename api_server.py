@@ -191,7 +191,13 @@ def addressed_here(host_header):
     except ValueError:
         pass
     me = socket.gethostname().lower()
-    return h in {"localhost", me, me + ".local", socket.getfqdn().lower()}
+    if h in {"localhost", me, me + ".local", socket.getfqdn().lower()}:
+        return True
+    # this PC's name under a network's suffix: a router's (deb-pc.lan), a
+    # hosts file's, Tailscale's (deb-pc.tail1234.ts.net). DNS names have no
+    # "_", so a Windows name DEB_PC is deb-pc there.
+    plain = lambda s: s.replace("_", "-")
+    return "." in h and plain(h.split(".", 1)[0]) == plain(me)
 
 
 def is_loopback(remote_addr):

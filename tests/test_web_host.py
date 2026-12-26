@@ -47,3 +47,16 @@ def test_this_pcs_own_name_is_answered(client):
 def test_the_extensions_routes_are_not_held_to_it(client):
     """They are the token's and loopback's to guard, as ever."""
     assert client.get("/ping", headers={"Host": "evil.example"}).status_code == 200
+
+
+def test_this_pcs_name_under_any_network_suffix_is_answered(client, monkeypatch):
+    """A router's name for the PC (deb-pc.lan), a hosts file's, Tailscale's
+    (deb-pc.tail1234.ts.net) were refused once B26 took only the bare name.
+    DNS names have no "_": a Windows name DEB_PC is deb-pc there."""
+    import socket
+    monkeypatch.setattr(socket, "gethostname", lambda: "DEB_PC")
+    for host in ("deb-pc.lan", "DEB-PC.home.arpa:21456", "deb-pc.tail1234.ts.net",
+                 "deb_pc.localdomain"):
+        assert client.get("/api/session", headers={"Host": host}).status_code == 200, host
+    for host in ("deb-pcx.lan", "evil.deb-pc.com", "pc.lan"):
+        assert client.get("/api/session", headers={"Host": host}).status_code == 403, host
