@@ -346,6 +346,14 @@ def free_for(t, name, also=""):
 
     base, ext = os.path.splitext(os.path.basename(name))
     here = os.path.dirname(name) or "."
+    if own:
+        # its own name first, when its leftovers are there to go on from: a
+        # "Title (1)" paused while "Title" was taken took "Title" again once
+        # that was deleted, and began from nothing beside its partial
+        was = os.path.basename(_where_written(t, t.save_path))     # not own: case-folded
+        mine_path = os.path.join(here, os.path.splitext(was)[0] + ext)
+        if _key(mine_path) == own and _left(mine_path) and not taken(mine_path):
+            return mine_path
     free, n = name, 0
     while taken(free):
         n += 1

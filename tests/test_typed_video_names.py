@@ -705,3 +705,36 @@ def test_with_the_real_ytdlp_a_paused_video_written_elsewhere_still_goes_home(
     assert os.path.dirname(t.save_path) == str(out)
     assert t.filename == TITLE + " (1).mp4"     # the generic extractor's title
     assert open(t.save_path, "rb").read() == data
+
+
+def test_with_the_real_ytdlp_a_paused_video_keeps_its_free_name(
+        real_ytdlp, video_page, media_server, make_payload, tmp_path, queue):
+    """A video given "Title (1)" because "Title" was taken, paused, and the
+    other "Title" deleted meanwhile: its next start took "Title" again and
+    began from nothing beside its own partial (met fixing B21)."""
+    from test_ytdlp_parallel import _start, _wait_for
+    out = tmp_path / "dl"
+    out.mkdir()
+    theirs = out / (TITLE + " (1).mp4")              # the generic extractor's title
+    theirs.write_bytes(b"another video")
+    data = media_server.put("media/v.mp4", make_payload(SIZE), etag='"v"')
+    t = _page_task(video_page("/watch/v", media_server.url("media/v.mp4")), out, queue)
+    media_server.rate = 1024 * 1024
+    th = _start(t, segments=1)                       # yt-dlp's own .part
+    assert _wait_for(lambda: t.downloaded >= SIZE // 4), "never got going"
+    t.request_pause()
+    th.join(10)
+    assert t.status == T.PAUSED, t.error
+    mine = t.filename
+    assert mine != theirs.name
+    theirs.unlink()                                  # the other one is gone
+    since = len(media_server.log)
+    media_server.rate = 0
+    t.clear_pause()
+    Downloader(t, segments=1).run()
+    assert t.status == T.COMPLETED, t.error
+    assert t.filename == mine, "renamed back to the title, and started over"
+    assert open(t.save_path, "rb").read() == data
+    gets = [e for e in media_server.log[since:] if e["method"] == "GET"]
+    assert any((e["range"] or "").startswith("bytes=") and not e["range"].startswith("bytes=0-")
+               for e in gets), "fetched from the start again"
