@@ -98,6 +98,16 @@ jobs:
           python -m PyInstaller --noconfirm --clean HyperFetch.spec
       - name: Smoke-test the frozen binary
         run: dist\HyperFetch\HyperFetch.exe --selftest
+      # the installer script ([Code] included) is compiled on every push, not
+      # first on release day: nothing else here could compile it
+      - name: Compile the installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $iscc = (Get-Command iscc.exe -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc /Q installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "installer build failed" }
       # makeappx checks the Store package's manifest against the schema on every
       # push, not first on release day (release.yml keeps the package itself)
       - name: Build the Microsoft Store package

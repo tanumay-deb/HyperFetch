@@ -36,3 +36,12 @@ def test_it_is_put_back_after_the_uninstall():
         assert line in restore, line
     un = code.split("procedure CurUninstallStepChanged", 1)[1]
     assert "usPostUninstall" in un and "RestoreMagnet();" in un
+
+
+def test_ci_compiles_the_installer_on_every_push():
+    """It was compiled only by a release build: a mistake in its [Code]
+    (B51's, written on a PC without Inno Setup) would first show then."""
+    ci = open(os.path.join(ROOT, ".github", "workflows", "ci.yml"), encoding="utf-8").read()
+    step = ci.split("- name: Compile the installer", 1)
+    assert len(step) == 2, "no installer step in CI"
+    assert "choco install innosetup" in step[1] and "installer.iss" in step[1]
