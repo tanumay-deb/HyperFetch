@@ -2053,12 +2053,33 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         th.start()
         th.join(3.0)
 
+    def _session_ending(self):
+        """Windows ends the session (logoff, shut down, restart): Qt sends
+        aboutToQuit and the process is ended straight after, with no window
+        closed - _shutdown never ran, so the list was as the 30 s autosave
+        last wrote it, the window's place and filter not saved, and aria2
+        ended with no chance to write its control files. A normal quit has
+        done all of this in _shutdown already."""
+        if getattr(self, "_shut_down", False):
+            return
+        self._shut_down = True
+        self._save_state()
+        self._extras["geometry"] = bytes(self.saveGeometry().toBase64().data()).decode()
+        self._extras["last_filter"] = self._filter
+        self._save_settings()
+        try:
+            import aria2d
+            aria2d.DAEMON.shutdown(wait=0, force=False)
+        except Exception:
+            pass
+
     def _shutdown(self, e):
         # Vanish first, tidy up after. Everything below runs on the GUI thread —
         # pausing tasks, stopping the scheduler, telling the aria2 daemon to
         # close — and until it finishes the window just sits there looking
         # frozen. Hiding up front makes the click feel instant while the same
         # work still completes before the process exits.
+        self._shut_down = True                  # _session_ending has nothing left to do
         self.hide()
         if self.tray:
             self.tray.hide()
@@ -2120,6 +2141,8 @@ def run_v2(open_targets=()):
     # those handed over later are (one: New Download; several: together)
     for t in open_targets:
         win._open_at_start(t)
+    # a logoff, shut down or restart ends the process with no window closed
+    app.aboutToQuit.connect(win._session_ending)
     return app.exec()
 
 
