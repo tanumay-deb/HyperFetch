@@ -310,3 +310,16 @@ def test_a_name_that_is_not_mp4_needs_no_index(media_server, make_payload, tmp_p
     run.join(30)
     assert t.play_index is False
     assert t.status == T.COMPLETED, t.error
+
+
+def test_switched_on_mid_run_a_big_file_is_cut_one_small_block_ahead():
+    """Play now on a normal 2 GiB download: each connection fetched a whole
+    block_size (8 MiB) more of its far part before coming to the front."""
+    t, d = _engine([(0, 1024 * MiB - 1, 3 * MiB), (1024 * MiB, 2048 * MiB - 1, 5 * MiB)],
+                   owned={0, 1}, live={0, 1}, total=2048 * MiB)
+    t.in_order = True
+    d._recut_for_order()
+    assert t.segments[0].end == 4 * MiB - 1
+    assert t.segments[1].end == 1024 * MiB + 6 * MiB - 1
+    assert sorted((s.start, s.end) for s in t.segments[2:]) == [
+        (4 * MiB, 1024 * MiB - 1), (1030 * MiB, 2048 * MiB - 1)]

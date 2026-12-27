@@ -1790,8 +1790,10 @@ class Downloader:
 
     def _recut_for_order(self):
         """Cut every part a thread holds a block past where it has got to; the
-        rest of each waits to be taken from the front (_take_waiting)."""
-        b = block_size(self.t.total_size)
+        rest of each waits to be taken from the front (_take_waiting). The
+        block is the run's next one, small at first: a block_size() kept every
+        connection on its far part for 8 MiB more of a 2 GiB file."""
+        b = self._block
         with self._split_lock:
             for s in list(self.t.segments):
                 pos = s.start + s.downloaded
