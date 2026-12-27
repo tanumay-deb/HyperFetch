@@ -115,7 +115,7 @@ def _sample(t, run, until, timeout=30):
 
 
 def test_block_size():
-    assert downloader.block_size(100 * MiB) == 4 * MiB
+    assert downloader.block_size(100 * MiB) == MiB
     assert downloader.block_size(2048 * MiB) == 8 * MiB
     assert downloader.block_size(64 * 1024 * MiB) == 32 * MiB
 
@@ -128,6 +128,21 @@ def test_a_waiting_part_is_taken_from_its_start_one_block_at_a_time(monkeypatch)
     assert (seg.start, seg.end) == (MiB, 2 * MiB - 1) and seg.index in d._owned
     assert (t.segments[-1].start, t.segments[-1].end) == (2 * MiB, 40 * MiB - 1)
     assert t.segments[-1].index not in d._owned
+
+
+def test_blocks_start_small_and_double(monkeypatch):
+    """A run's first blocks are 1 MiB, then each twice the last, up to
+    block_size(): 4 connections each on 4 MiB brought the start in one
+    16 MiB lump after 16 s on a slow line."""
+    t, d = _engine([(0, MiB - 1, 0), (MiB, 2048 * MiB - 1, 0)], owned={0}, total=2048 * MiB)
+    t.in_order = True
+    sizes = []
+    for _ in range(6):
+        seg = d._take_waiting()
+        sizes.append(seg.size // MiB)
+        d._owned.discard(seg.index)
+        seg.downloaded = seg.size
+    assert sizes == [1, 2, 4, 8, 8, 8]          # block_size(2 GiB) = 8 MiB
 
 
 def test_without_in_order_a_waiting_part_is_taken_whole():

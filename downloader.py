@@ -267,10 +267,12 @@ def mp4_index_range(head, total):
 
 
 # "Download in order" (task.in_order): a free connection takes the next
-# block from the front. Big enough to cost one request a few MiB, small
-# enough that the whole part from the start grows block by block; a file
-# has at most about BLOCK_PARTS of them in its saved list.
-BLOCK_MIN = 4 * MiB
+# block from the front. A run's first blocks are BLOCK_MIN and each one
+# taken after is twice the last, up to block_size(): with 4 MiB from the
+# start, 4 connections at 256 KiB/s brought the start in one 16 MiB lump
+# after 16 s (VLC, 2026-12-27). A file ends with about BLOCK_PARTS parts
+# in its saved list.
+BLOCK_MIN = 1 * MiB
 BLOCK_MAX = 32 * MiB
 BLOCK_PARTS = 256
 # the front's tail is cut this far past where it has got to (MIN_SPLIT
@@ -504,6 +506,7 @@ class Downloader:
         # parts to take before any other (the MP4 index, _prioritise)
         self._owned = set()
         self._first = set()
+        self._block = BLOCK_MIN         # the next block's size, in order (_take_waiting)
         self._metalink = None           # what the first link's metalink said (_read_metalink)
         # one keep-alive session for this download's probe + all segment threads.
         # Auto mode (num_segments==0) can fan out to 32 segments, so size for that.
@@ -1006,7 +1009,7 @@ class Downloader:
         if getattr(self.t, "in_order", False):
             # a block per connection from byte 0, and the rest as one part
             # the threads take block by block (_take_waiting)
-            b = block_size(self.t.total_size)
+            b = BLOCK_MIN
             c = parts_for(self.t.total_size, self.num_segments) * max(1, len(self._lines))
             if self.t.total_size >= (c + 1) * b:
                 segs = [T.Segment(i, i * b, (i + 1) * b - 1) for i in range(c)]
@@ -1737,7 +1740,7 @@ class Downloader:
             rate = self._rates.get(front.index, 0) if front is not None else 0
             if front is not None and rate > 0 and front.index in self._owned:
                 left = front.end - (front.start + front.downloaded) + 1
-                if left / rate > max(MIN_SPLIT_SECONDS, block_size(self.t.total_size) / speed):
+                if left / rate > max(MIN_SPLIT_SECONDS, self._block / speed):
                     new = self._steal(speed, part=front)
                     if new is not None:
                         return new
@@ -1757,7 +1760,8 @@ class Downloader:
             seg = min(first or free, key=lambda s: s.start)
             if getattr(self.t, "in_order", False):
                 pos = seg.start + seg.downloaded
-                b = block_size(self.t.total_size)
+                b = self._block
+                self._block = min(block_size(self.t.total_size), 2 * b)
                 if seg.end - pos + 1 > b + MIN_SPLIT:
                     new = T.Segment(max(s.index for s in self.t.segments) + 1, pos + b, seg.end)
                     new.saved = 0
