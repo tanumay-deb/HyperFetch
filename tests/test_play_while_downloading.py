@@ -50,3 +50,36 @@ def test_play_index_is_not_saved():
     t.play_index = (5, 9)
     assert "play_index" not in t.to_dict()
     assert T.DownloadTask.from_dict(t.to_dict()).play_index is None
+
+
+# ------------------------------------------------------- where an MP4's index is
+def box(kind, body=b"", size=None):
+    return struct.pack(">I", size if size is not None else 8 + len(body)) + kind + body
+
+
+FTYP = box(b"ftyp", b"isom" + b"\0" * 12)          # 24 bytes
+
+
+def test_an_index_after_the_media_is_found():
+    head = FTYP + box(b"mdat", size=8 + 1000)
+    assert downloader.mp4_index_range(head, 24 + 1008 + 500) == (24 + 1008, 24 + 1008 + 499)
+
+
+def test_a_64_bit_media_size_is_read():
+    mdat = struct.pack(">I", 1) + b"mdat" + struct.pack(">Q", 16 + 5000)
+    assert downloader.mp4_index_range(FTYP + mdat, 24 + 5016 + 300) == (24 + 5016, 24 + 5016 + 299)
+
+
+@pytest.mark.parametrize("head", [
+    FTYP + box(b"moov", b"\0" * 40) + box(b"mdat", size=9000),       # index first
+    FTYP + box(b"moov", b"\0" * 8) + box(b"moof", b"\0" * 8),        # fragmented
+    FTYP + box(b"mdat", size=0),                                    # media to the end
+    b"\x1aE\xdf\xa3 not an mp4",                                    # Matroska
+    FTYP + box(b"free", size=10 ** 6),                              # media past the head
+])
+def test_no_index_to_fetch(head):
+    assert downloader.mp4_index_range(head, 10 ** 7) is None
+
+
+def test_an_index_reaching_past_the_file_is_none():
+    assert downloader.mp4_index_range(FTYP + box(b"mdat", size=8 + 1000), 24 + 1008) is None

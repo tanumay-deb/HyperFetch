@@ -15,6 +15,7 @@ import collections
 import ipaddress
 import socket
 import tempfile
+import struct
 import threading
 import urllib.parse
 
@@ -234,6 +235,35 @@ def probe_info(url, headers=None):
             pass
     s.close()
     return info
+
+
+# An MP4 whose index (moov) comes after its media (mdat) cannot be played
+# until the index is there: in order, that range is fetched first. Read from
+# the first bytes; only these names are MP4s (a .mkv's cues are not needed).
+INDEX_HEAD = 64 * 1024
+MP4_EXTS = {".mp4", ".m4v", ".mov"}
+
+
+def mp4_index_range(head, total):
+    """(start, end) of what follows an MP4's media when its index comes
+    after it, or None: index first, fragmented, media to the end, not an
+    MP4, or the media's header not within `head`."""
+    pos = 0
+    while pos + 8 <= len(head):
+        size, kind = struct.unpack(">I4s", head[pos:pos + 8])
+        if size == 1:
+            if pos + 16 > len(head):
+                return None
+            size = struct.unpack(">Q", head[pos + 8:pos + 16])[0]
+        if kind in (b"moov", b"moof"):
+            return None
+        if kind == b"mdat":
+            after = pos + size
+            return (after, total - 1) if size >= 8 and after < total else None
+        if size < 8:
+            return None             # size 0 (to the end) or not a box
+        pos += size
+    return None
 
 
 def parts_for(total, segments):
