@@ -34,6 +34,7 @@ GUI_RPC_TIMEOUT = 1.5
 from gui.theme import human_size, human_speed, fmt_eta, humanize_age, plain_tip
 from gui.icons import themed_icon
 from gui2.palette import COLORS, fpx, motion
+from gui2 import play
 
 WIDTH = 440
 
@@ -378,10 +379,7 @@ class DetailsDrawer(QFrame):
         self.pieces = PiecesBar(); self.pieces.hide()
         v.addWidget(self.pieces)
         self.in_order = QCheckBox("Download in order")
-        self.in_order.setToolTip(
-            "Fetch the biggest file from its start, a block at a time, so a video "
-            "can play before the torrent finishes. Each block costs a moment's "
-            "reconnect, so leave it off when you only want the whole torrent fast.")
+        self.in_order.setToolTip(self._TORRENT_ORDER_TIP)
         self.in_order.setStyleSheet(f"color: {COLORS['text']}; background: transparent;")
         self.in_order.toggled.connect(self._set_in_order)
         self.in_order.hide()
@@ -416,6 +414,12 @@ class DetailsDrawer(QFrame):
         self.ov_conns = net.add_kv("Connections")
         self.ov_proto = net.add_kv("Protocol")
         self.ov_range = net.add_kv("Resume Supported")
+        # a plain video in order: how much of it a player can read
+        row, self.ov_watch = _kv("Ready to watch", "—")
+        net.body_lay.addLayout(row)
+        self._watch_key = row.itemAt(0).widget()
+        self._watch_key.hide()
+        self.ov_watch.hide()
         v.addWidget(net)
 
         integ = _Section("check", "Integrity")
@@ -1589,6 +1593,14 @@ class DetailsDrawer(QFrame):
             w = w.parent()
         return w
 
+    _TORRENT_ORDER_TIP = (
+        "Fetch the biggest file from its start, a block at a time, so a video "
+        "can play before the torrent finishes. Each block costs a moment's "
+        "reconnect, so leave it off when you only want the whole torrent fast.")
+    _PLAIN_ORDER_TIP = (
+        "Fetch the video from its start, a block at a time, so it can play in "
+        "VLC before it finishes (Play now in the card's menu).")
+
     def _set_in_order(self, on):
         win = self._window()
         t = win.queue.get_task(self._tid) if win and self._tid else None
@@ -1600,7 +1612,17 @@ class DetailsDrawer(QFrame):
 
     def _show_pieces(self, t, is_tor):
         count, _plen = getattr(t, "tor_pieces", (0, 0))
-        self.in_order.setVisible(is_tor and t.status != T.COMPLETED)
+        plain = not is_tor and play.can_play(t)
+        self.in_order.setVisible((is_tor or plain) and t.status != T.COMPLETED)
+        tip = self._PLAIN_ORDER_TIP if plain else self._TORRENT_ORDER_TIP
+        if self.in_order.toolTip() != tip:
+            self.in_order.setToolTip(tip)
+        # Play now switches in order on, so in order is also "waiting to play"
+        watch = plain and bool(getattr(t, "in_order", False)) and t.status != T.COMPLETED
+        self._watch_key.setVisible(watch)
+        self.ov_watch.setVisible(watch)
+        if watch:
+            self.ov_watch.setText(f"{human_size(t.front())} from the start")
         if self.in_order.isChecked() != bool(getattr(t, "in_order", False)):
             self.in_order.blockSignals(True)
             self.in_order.setChecked(bool(getattr(t, "in_order", False)))

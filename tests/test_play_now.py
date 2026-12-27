@@ -10,6 +10,8 @@ import os
 import sys
 import types
 
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
 import pytest
 
 import task as T
@@ -188,3 +190,27 @@ def test_refresh_runs_the_waiting_plays():
     assert "self._plays_due()" in inspect.getsource(DownloadAppV2.refresh)
     init = inspect.getsource(DownloadAppV2.__init__)
     assert init.index("self._play_waiting = set()") < init.index("self._restore_window()")
+
+
+def test_the_drawer_offers_in_order_for_a_plain_video(tmp_path):
+    from PySide6.QtWidgets import QApplication, QWidget
+    from gui.theme import human_size
+    from gui2.details_drawer import DetailsDrawer
+    app = QApplication.instance() or QApplication([])
+    host = QWidget()                        # hold a ref: the drawer's parent
+    drawer = DetailsDrawer(host)
+    t = _plain(tmp_path, front=340 * MiB)
+    drawer.open_for(t)
+    drawer.update_live(t, 0)
+    app.processEvents()
+    assert not drawer.in_order.isHidden() and "VLC" in drawer.in_order.toolTip()
+    assert drawer.ov_watch.isHidden()                       # in order is off
+    t.in_order = True
+    drawer.update_live(t, 0)
+    assert not drawer.ov_watch.isHidden()
+    assert drawer.ov_watch.text() == human_size(340 * MiB) + " from the start"
+    z = _plain(tmp_path, name="a.zip", front=MiB)
+    z.in_order = True
+    drawer.open_for(z)
+    drawer.update_live(z, 0)
+    assert drawer.in_order.isHidden() and drawer.ov_watch.isHidden()
