@@ -81,8 +81,11 @@ download. Read at every block boundary, so it can change while running.
 
 - **Blocks.** In-order, a thread that ends its part takes the **next
   block**: the first `BLOCK` bytes of the lowest-starting part that no thread
-  owns. `BLOCK` = `total / 256`, clamped to 4-32 MiB (at most ~256 saved
-  parts, and each costs one request).
+  owns. `BLOCK` = `total / 256`, clamped to 1-32 MiB (at most ~256 saved
+  parts, and each costs one request). As built (2026-12-27): a run's first
+  blocks are 1 MiB and each one taken after is twice the last, up to that
+  size. With 4 MiB first blocks, the real VLC check (4 connections at
+  256 KiB/s) got the start in one 16 MiB lump after 16.3 s; now 8.3 s.
 - **Threads = connections.** A run starts `min(parts, connection cap)`
   threads, on the lowest-starting unfinished parts. Any other unfinished
   part waits, unowned, and is taken in start order. (Today a run starts one
