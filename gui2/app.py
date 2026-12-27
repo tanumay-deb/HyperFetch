@@ -201,6 +201,7 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         self._resume_deletes()          # "Delete from disk" the last close cut short
         self._proxy_hold_due = True     # said once, by the first refresh() after this
         self._start_server()
+        self._play_waiting = set()          # Play now: ids waiting for their start
         self._restore_window()
 
         self._tick_errors = set()   # distinct refresh failures already logged
@@ -915,6 +916,7 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
     def refresh(self):
         self._drain_pending()
         self._finish_moves()
+        self._plays_due()
         self._finish_mirror_checks()
         self._finish_deletes()
         self._save_web_changes()

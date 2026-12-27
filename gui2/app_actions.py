@@ -17,6 +17,7 @@ import yt_dl
 import hls
 from gui.icons import themed_icon
 from gui2 import palette
+from gui2 import play
 
 # How long Move to... waits for a download's worker to let go of its files
 # before it gives up (a video can be finishing its merge).
@@ -410,8 +411,47 @@ class ActionsMixin:
         self.refresh()
 
     # video containers worth offering to play mid-download
-    _VIDEO_EXTS = {".mkv", ".mp4", ".avi", ".mov", ".m4v", ".webm", ".ts",
-                   ".mpg", ".mpeg", ".wmv", ".flv"}
+    _VIDEO_EXTS = play.VIDEO_EXTS
+
+    def _play_now(self, t):
+        """Open an unfinished plain download in VLC: at once when its start
+        is here, else switch it to in order and open it when it is
+        (_plays_due, from refresh())."""
+        if not play.vlc_path():
+            self._toasts.show("error", "VLC not found",
+                              "Install VLC to watch a download before it finishes.")
+            return
+        if play.needs_whole(t):
+            self._toasts.show("info", "Plays once finished",
+                              "This server sends the video in one piece, "
+                              "and its index is at the end.")
+            return
+        if play.ready(t):
+            play.launch(utils.existing_temp_path(t))
+            return
+        if not t.in_order:
+            t.in_order = True
+            t.log_event("Download in order on (Play now)")
+        self._play_waiting.add(t.id)
+        if t.status == T.PAUSED:
+            self.queue.resume_task(t)
+        self._save_state()
+        self._toasts.show("info", "Getting the start first",
+                          "Opens in VLC when enough of it is here.")
+
+    def _plays_due(self):
+        """Open the videos Play now is waiting for once their start is here;
+        a paused, failed or removed one is waited for no more."""
+        for tid in list(self._play_waiting):
+            t = self.queue.get_task(tid)
+            if t is None or t.status in (T.PAUSED, T.ERROR, T.CANCELLED):
+                self._play_waiting.discard(tid)
+            elif t.status == T.COMPLETED:
+                self._play_waiting.discard(tid)
+                play.launch(t.save_path)
+            elif play.ready(t):
+                self._play_waiting.discard(tid)
+                play.launch(utils.existing_temp_path(t))
 
     def _playable_file(self, t):
         """The biggest video file in this torrent that has bytes on disk.
@@ -586,6 +626,11 @@ class ActionsMixin:
             # already fetched is watchable now. Without somewhere to click, that
             # setting only ever produced a differently-ordered download.
             m.addAction(ico("video"), "Play preview", lambda: self._play_partial(t))
+            m.addAction(ico("folder"), "Open Folder", lambda: self._open_folder(t))
+            m.addSeparator()
+        elif t.status in (T.DOWNLOADING, T.PAUSED) and play.can_play(t):
+            # a plain video: in order, opened in VLC as it comes
+            m.addAction(ico("video"), "Play now", lambda: self._play_now(t))
             m.addAction(ico("folder"), "Open Folder", lambda: self._open_folder(t))
             m.addSeparator()
         if t.status in (T.DOWNLOADING, T.QUEUED):      # pause_task takes a waiting one too
