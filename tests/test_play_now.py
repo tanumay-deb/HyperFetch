@@ -167,24 +167,26 @@ def test_no_ranges_and_an_end_index_says_it_plays_once_finished(tmp_path, vlc):
     assert vlc == [] and not w._play_waiting
 
 
-def test_launch_hands_vlc_no_qt_paths(monkeypatch):
+def test_launch_hands_vlc_no_qt_paths(monkeypatch, tmp_path):
     """PyInstaller's PySide6 hook sets QT_PLUGIN_PATH in the frozen app: VLC
     3 (Qt 5) handed it would load Qt 6's plugins."""
     seen = {}
     monkeypatch.setattr(play, "vlc_path", lambda: r"C:\VLC\vlc.exe")
     monkeypatch.setattr(play.subprocess, "Popen",
                         lambda args, **k: seen.update(args=args, env=k.get("env")))
-    monkeypatch.setenv("QT_PLUGIN_PATH", r"C:\HF\_internal\PySide6\plugins")
-    monkeypatch.setenv("QML2_IMPORT_PATH", r"C:\HF\_internal\PySide6\qml")
-    monkeypatch.setenv("PATH", r"C:\HF\_internal" + os.pathsep + r"C:\Windows")
+    # folders of this system: a "C:\\..." PATH split on Linux's ":" (CI)
+    own, other = str(tmp_path / "_internal"), str(tmp_path / "system")
+    monkeypatch.setenv("QT_PLUGIN_PATH", os.path.join(own, "PySide6", "plugins"))
+    monkeypatch.setenv("QML2_IMPORT_PATH", os.path.join(own, "PySide6", "qml"))
+    monkeypatch.setenv("PATH", own + os.pathsep + other)
     monkeypatch.setattr(sys, "frozen", True, raising=False)
-    monkeypatch.setattr(sys, "_MEIPASS", r"C:\HF\_internal", raising=False)
+    monkeypatch.setattr(sys, "_MEIPASS", own, raising=False)
     play.launch("C:/t/x.hfdownload")
     assert seen["args"] == [r"C:\VLC\vlc.exe", os.path.normpath("C:/t/x.hfdownload")]
     env = seen["env"]
     assert "QT_PLUGIN_PATH" not in env and "QML2_IMPORT_PATH" not in env
-    assert r"C:\HF\_internal" not in env["PATH"].split(os.pathsep)
-    assert r"C:\Windows" in env["PATH"].split(os.pathsep)
+    path = next(v for k, v in env.items() if k.upper() == "PATH").split(os.pathsep)
+    assert own not in path and other in path
 
 
 def test_refresh_runs_the_waiting_plays():
