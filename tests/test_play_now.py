@@ -37,6 +37,7 @@ def _plain(tmp_path, name="v.mp4", total=1000 * MiB, front=0, temp=True):
 
 class _Win:
     """What _play_now and _plays_due use of the window."""
+    _open_in_vlc = ActionsMixin._open_in_vlc
     def __init__(self, *tasks):
         self.toasts, self.saved, self.resumed = [], 0, []
         self._toasts = types.SimpleNamespace(show=lambda *a, **k: self.toasts.append(a))
@@ -214,3 +215,22 @@ def test_the_drawer_offers_in_order_for_a_plain_video(tmp_path):
     drawer.open_for(z)
     drawer.update_live(z, 0)
     assert drawer.in_order.isHidden() and drawer.ov_watch.isHidden()
+
+
+def test_a_vlc_that_will_not_start_is_said_once(tmp_path, monkeypatch):
+    """VLC gone between Play now and the start arriving: Popen raised inside
+    refresh(), that tick stopped there, and nothing told the user."""
+    monkeypatch.setattr(play, "vlc_path", lambda: r"C:\VLC\vlc.exe")
+    def broken(path):
+        raise FileNotFoundError(2, "The system cannot find the file specified")
+    monkeypatch.setattr(play, "launch", broken)
+    t = _plain(tmp_path, front=MiB)
+    w = _Win(t)
+    ActionsMixin._play_now(w, t)
+    t.segments[0].downloaded = 20 * MiB
+    t.play_index = False
+    ActionsMixin._plays_due(w)
+    assert w.toasts[-1][:2] == ("error", "Could not open VLC")
+    assert not w._play_waiting
+    ActionsMixin._play_now(w, t)                    # ready now: at once
+    assert w.toasts[-1][:2] == ("error", "Could not open VLC")

@@ -427,7 +427,7 @@ class ActionsMixin:
                               "and its index is at the end.")
             return
         if play.ready(t):
-            play.launch(utils.existing_temp_path(t))
+            self._open_in_vlc(utils.existing_temp_path(t))
             return
         if not t.in_order:
             t.in_order = True
@@ -448,10 +448,18 @@ class ActionsMixin:
                 self._play_waiting.discard(tid)
             elif t.status == T.COMPLETED:
                 self._play_waiting.discard(tid)
-                play.launch(t.save_path)
+                self._open_in_vlc(t.save_path)
             elif play.ready(t):
                 self._play_waiting.discard(tid)
-                play.launch(utils.existing_temp_path(t))
+                self._open_in_vlc(utils.existing_temp_path(t))
+
+    def _open_in_vlc(self, path):
+        """play.launch, said in words when VLC will not start (gone since,
+        or refused): from refresh(), the error ended that tick unseen."""
+        try:
+            play.launch(path)
+        except OSError as e:
+            self._toasts.show("error", "Could not open VLC", str(e)[:70])
 
     def _playable_file(self, t):
         """The biggest video file in this torrent that has bytes on disk.
