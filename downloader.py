@@ -266,6 +266,22 @@ def mp4_index_range(head, total):
     return None
 
 
+# "Download in order" (task.in_order): a free connection takes the next
+# block from the front. Big enough to cost one request a few MiB, small
+# enough that the whole part from the start grows block by block; a file
+# has at most about BLOCK_PARTS of them in its saved list.
+BLOCK_MIN = 4 * MiB
+BLOCK_MAX = 32 * MiB
+BLOCK_PARTS = 256
+# the front's tail is cut this far past where it has got to (MIN_SPLIT
+# elsewhere): a crawling front kept half a MiB, and the start waited on it
+FRONT_SPLIT = 2 * CHUNK
+
+
+def block_size(total):
+    return min(BLOCK_MAX, max(BLOCK_MIN, total // BLOCK_PARTS))
+
+
 def parts_for(total, segments):
     """How many parts a file of `total` bytes is fetched in; `segments` 0 = by its size."""
     if segments == 0:
@@ -483,6 +499,11 @@ class Downloader:
         self._rates = {}
         self._rate_seen = {}
         self._split_lock = threading.Lock()
+        # parts a thread holds (under _split_lock): a run starts a thread per
+        # connection, and a part none holds waits to be taken (_take_waiting);
+        # parts to take before any other (the MP4 index, _prioritise)
+        self._owned = set()
+        self._first = set()
         self._metalink = None           # what the first link's metalink said (_read_metalink)
         # one keep-alive session for this download's probe + all segment threads.
         # Auto mode (num_segments==0) can fan out to 32 segments, so size for that.
@@ -981,6 +1002,17 @@ class Downloader:
             seg = T.Segment(0, 0, max(0, self.t.total_size - 1))
             self.t.segments = [seg]
             return
+
+        if getattr(self.t, "in_order", False):
+            # a block per connection from byte 0, and the rest as one part
+            # the threads take block by block (_take_waiting)
+            b = block_size(self.t.total_size)
+            c = parts_for(self.t.total_size, self.num_segments) * max(1, len(self._lines))
+            if self.t.total_size >= (c + 1) * b:
+                segs = [T.Segment(i, i * b, (i + 1) * b - 1) for i in range(c)]
+                segs.append(T.Segment(c, c * b, self.t.total_size - 1))
+                self.t.segments = segs
+                return
 
         n = parts_for(self.t.total_size, self.num_segments)
         if self._lines:
@@ -1576,12 +1608,22 @@ class Downloader:
                  self.t.filename, len(self.t.segments), self.t.total_size,
                  self.t.supports_range)
 
+        # a thread per connection, on the unfinished parts nearest the start;
+        # the others wait to be taken (_take_waiting). One per part waited
+        # at the gate: a resumed in-order download has ~256 parts.
+        if self.t.supports_range:
+            todo = sorted((s for s in self.t.segments if not s.complete),
+                          key=lambda s: s.start)[:self._conn_cap]
+        else:
+            todo = list(self.t.segments)
+        with self._split_lock:
+            self._owned = {s.index for s in todo}
         threads = []
-        for i, seg in enumerate(self.t.segments):
+        for i, seg in enumerate(todo):
             th = threading.Thread(target=self._parts, args=(seg,), daemon=True)
             threads.append(th)
             th.start()
-            if i < len(self.t.segments) - 1:
+            if i < len(todo) - 1:
                 time.sleep(STAGGER)
 
         stop_flush = threading.Event()
@@ -1660,20 +1702,68 @@ class Downloader:
                 or self.t.status == T.ERROR)
 
     def _parts(self, seg):
-        """A thread's work: its part, then halves of the slowest ones while
-        any part is unfinished. It used to end with its part, and the
-        download waited on its slowest part alone."""
-        while not self._stopped():
-            self._worker(seg)
-            if self._stopped() or not seg.complete or not self.t.supports_range:
-                return
-            speed, seg = self._rates.get(seg.index, 0), None
-            while seg is None:
-                if self._stopped() or all(s.complete for s in list(self.t.segments)):
+        """A thread's work: its part, then a part none holds, then halves of
+        the slowest ones while any part is unfinished. It used to end with
+        its part, and the download waited on its slowest part alone."""
+        try:
+            while not self._stopped():
+                self._worker(seg)
+                if self._stopped() or not seg.complete or not self.t.supports_range:
                     return
-                seg = self._steal(speed)
-                if seg is None:
-                    time.sleep(0.25)
+                speed, done, seg = self._rates.get(seg.index, 0), seg, None
+                with self._split_lock:
+                    self._owned.discard(done.index)
+                while seg is None:
+                    if self._stopped() or all(s.complete for s in list(self.t.segments)):
+                        return
+                    seg = self._next_part(speed)
+                    if seg is None:
+                        time.sleep(0.25)
+        finally:
+            if seg is not None:
+                with self._split_lock:
+                    self._owned.discard(seg.index)
+
+    def _next_part(self, speed):
+        """In order, the front's tail when the front is slower to finish
+        than a new block would be at this thread's speed; else a part none
+        holds; else the end of the slowest part (_steal)."""
+        if getattr(self.t, "in_order", False) and speed > 0:
+            todo = [s for s in list(self.t.segments) if not s.complete]
+            front = min(todo, key=lambda s: s.start) if todo else None
+            rate = self._rates.get(front.index, 0) if front is not None else 0
+            if front is not None and rate > 0 and front.index in self._owned:
+                left = front.end - (front.start + front.downloaded) + 1
+                if left / rate > max(MIN_SPLIT_SECONDS, block_size(self.t.total_size) / speed):
+                    new = self._steal(speed, part=front)
+                    if new is not None:
+                        return new
+        return self._take_waiting() or self._steal(speed)
+
+    def _take_waiting(self):
+        """An unfinished part no thread holds: one marked first (the MP4
+        index), else the one nearest the file's start. In order, only its
+        next block; the rest waits as a part of its own, added to the list
+        before this one is cut short (as _steal)."""
+        with self._split_lock:
+            free = [s for s in self.t.segments
+                    if not s.complete and s.index not in self._owned]
+            if not free:
+                return None
+            first = [s for s in free if s.index in self._first]
+            seg = min(first or free, key=lambda s: s.start)
+            if getattr(self.t, "in_order", False):
+                pos = seg.start + seg.downloaded
+                b = block_size(self.t.total_size)
+                if seg.end - pos + 1 > b + MIN_SPLIT:
+                    new = T.Segment(max(s.index for s in self.t.segments) + 1, pos + b, seg.end)
+                    new.saved = 0
+                    self.t.segments.append(new)
+                    if seg.index in self._first:
+                        self._first.add(new.index)
+                    seg.end = pos + b - 1
+            self._owned.add(seg.index)
+            return seg
 
     def _measure_parts(self, now):
         """Each streaming part's speed (bytes/s, smoothed), for _steal."""
@@ -1686,7 +1776,7 @@ class Downloader:
             was = self._rates.get(s.index)
             self._rates[s.index] = got if was is None else 0.7 * was + 0.3 * got
 
-    def _steal(self, speed=0):
+    def _steal(self, speed=0, part=None):
         """The end of the streaming part with the most time left, as a new
         part (or None). `speed`: what this thread's last part ran at; the cut
         is made where both would finish together (half when it is not known).
@@ -1700,15 +1790,18 @@ class Downloader:
         written cannot cross it (_worker reads seg.end at every chunk)."""
         with self._split_lock:
             segs = list(self.t.segments)
-            if any(not s.complete and s.index not in self._live_parts for s in segs):
+            # a part a thread holds and that is not streaming waits at the gate
+            if any(not s.complete and s.index in self._owned and s.index not in self._live_parts
+                   for s in segs):
                 return None
+            margin = MIN_SPLIT if part is None else FRONT_SPLIT
             best, most = None, MIN_SPLIT_SECONDS
-            for s in segs:
+            for s in (segs if part is None else [part]):
                 left = s.end - (s.start + s.downloaded) + 1
                 rate = self._rates.get(s.index, 0)
-                if s.index not in self._live_parts or left < 2 * MIN_SPLIT or rate <= 0:
+                if s.index not in self._live_parts or left < 2 * margin or rate <= 0:
                     continue
-                if left / rate > most:
+                if part is not None or left / rate > most:
                     best, most = s, left / rate
             if best is None:
                 return None
@@ -1716,11 +1809,12 @@ class Downloader:
             left = best.end - pos + 1
             rate = self._rates[best.index]
             keep = int(left * rate / (rate + speed)) if speed > 0 else left // 2
-            keep = min(max(MIN_SPLIT, keep), left - MIN_SPLIT)
+            keep = min(max(margin, keep), left - margin)
             cut = pos + keep
             new = T.Segment(max(s.index for s in segs) + 1, cut, best.end)
             new.saved = 0
             self.t.segments.append(new)
+            self._owned.add(new.index)
             best.end = cut - 1
             log.debug("%s: part %d split at %d for part %d", self.t.filename,
                       best.index, cut, new.index)

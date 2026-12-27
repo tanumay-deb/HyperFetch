@@ -30,6 +30,7 @@ def _engine(parts, live, rates, total=None):
         s.downloaded = done
         t.segments.append(s)
     d = Downloader(t, segments=len(parts))
+    d._owned = set(range(len(parts)))         # a thread holds each part
     d._live_parts = set(live)
     d._rates = dict(rates)
     return t, d

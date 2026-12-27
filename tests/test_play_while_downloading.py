@@ -83,3 +83,146 @@ def test_no_index_to_fetch(head):
 
 def test_an_index_reaching_past_the_file_is_none():
     assert downloader.mp4_index_range(FTYP + box(b"mdat", size=8 + 1000), 24 + 1008) is None
+
+
+# ------------------------------------------------------------- blocks in order
+def _engine(parts, owned, live=(), rates=None, total=None):
+    """A Downloader over made-up parts [(start, end, downloaded)]; `owned`
+    = the parts a thread holds."""
+    total = total or (parts[-1][1] + 1)
+    t = _task(parts, total)
+    d = Downloader(t, segments=len(parts))
+    d._owned = set(owned)
+    d._live_parts = set(live)
+    d._rates = dict(rates or {})
+    return t, d
+
+
+def _run(t, segments=4):
+    run = threading.Thread(target=Downloader(t, segments=segments).run, daemon=True)
+    run.start()
+    return run
+
+
+def _sample(t, run, until, timeout=30):
+    """Poll a running download until `until(t)`; returns what front() was."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline and run.is_alive():
+        if until(t):
+            return t.front()
+        time.sleep(0.02)
+    raise AssertionError("never got there: %d of %d" % (t.downloaded, t.total_size))
+
+
+def test_block_size():
+    assert downloader.block_size(100 * MiB) == 4 * MiB
+    assert downloader.block_size(2048 * MiB) == 8 * MiB
+    assert downloader.block_size(64 * 1024 * MiB) == 32 * MiB
+
+
+def test_a_waiting_part_is_taken_from_its_start_one_block_at_a_time(monkeypatch):
+    monkeypatch.setattr(downloader, "BLOCK_MIN", MiB)
+    t, d = _engine([(0, MiB - 1, 0), (MiB, 40 * MiB - 1, 0)], owned={0}, total=40 * MiB)
+    t.in_order = True
+    seg = d._take_waiting()
+    assert (seg.start, seg.end) == (MiB, 2 * MiB - 1) and seg.index in d._owned
+    assert (t.segments[-1].start, t.segments[-1].end) == (2 * MiB, 40 * MiB - 1)
+    assert t.segments[-1].index not in d._owned
+
+
+def test_without_in_order_a_waiting_part_is_taken_whole():
+    t, d = _engine([(0, MiB - 1, 0), (MiB, 40 * MiB - 1, 0)], owned={0}, total=40 * MiB)
+    assert (d._take_waiting().end, len(t.segments)) == (40 * MiB - 1, 2)
+
+
+def test_more_parts_than_connections_start_only_that_many_threads(
+        media_server, make_payload, tmp_path, monkeypatch):
+    """20 saved parts of 1 MiB on 4 connections: the old code started a
+    thread per part, and the 16 extra ones waited at the connection gate."""
+    import utils
+    data = media_server.put("v.bin", make_payload(20 * MiB))
+    media_server.rate = 8 * MiB
+    t = T.DownloadTask(media_server.url("v.bin"), str(tmp_path / "v.bin"),
+                       total_size=20 * MiB)
+    t.segments = [T.Segment(i, i * MiB, (i + 1) * MiB - 1) for i in range(20)]
+    utils.allocate_file(utils.temp_download_path(t), 20 * MiB)
+    running, most, lock = [0], [0], threading.Lock()
+    real = Downloader._parts
+
+    def counted(self, seg):
+        with lock:
+            running[0] += 1
+            most[0] = max(most[0], running[0])
+        try:
+            return real(self, seg)
+        finally:
+            with lock:
+                running[0] -= 1
+    monkeypatch.setattr(Downloader, "_parts", counted)
+    Downloader(t, segments=4).run()
+    assert t.status == T.COMPLETED, t.error
+    assert open(t.save_path, "rb").read() == data
+    assert most[0] == 4
+
+
+def test_in_order_the_start_is_whole_first(media_server, make_payload, tmp_path, monkeypatch):
+    """32 MiB on 4 connections: half way, the old code had about 4 MiB whole
+    from the start (each of 4 parts half done)."""
+    monkeypatch.setattr(downloader, "BLOCK_MIN", MiB)
+    data = media_server.put("v.mp4", make_payload(32 * MiB))
+    media_server.rate = 2 * MiB
+    t = T.DownloadTask(media_server.url("v.mp4"), str(tmp_path / "v.mp4"))
+    t.in_order = True
+    run = _run(t)
+    front = _sample(t, run, lambda t: t.downloaded >= 16 * MiB)
+    run.join(30)
+    assert front >= 12 * MiB, front
+    assert t.status == T.COMPLETED, t.error
+    assert open(t.save_path, "rb").read() == data
+
+
+def test_a_slow_front_is_helped(media_server, make_payload, tmp_path, monkeypatch):
+    """The first answer crawls (128 KiB/s) while the others run at 2 MiB/s:
+    without help the start stays at what that one connection brings."""
+    monkeypatch.setattr(downloader, "BLOCK_MIN", MiB)
+    data = media_server.put("v.mp4", make_payload(32 * MiB))
+    media_server.rate = 2 * MiB
+    media_server.rates = {0: 128 * 1024}
+    t = T.DownloadTask(media_server.url("v.mp4"), str(tmp_path / "v.mp4"))
+    t.in_order = True
+    run = _run(t)
+    front = _sample(t, run, lambda t: t.downloaded >= 12 * MiB)
+    run.join(30)
+    assert front >= 4 * MiB, front
+    assert any(0 < s.start < MiB for s in t.segments), "the front was never split"
+    assert t.status == T.COMPLETED, t.error
+    assert open(t.save_path, "rb").read() == data
+
+
+def test_a_small_file_in_order_downloads_as_a_normal_one(media_server, make_payload, tmp_path):
+    data = media_server.put("v.mp4", make_payload(6 * MiB))
+    t = T.DownloadTask(media_server.url("v.mp4"), str(tmp_path / "v.mp4"))
+    t.in_order = True
+    Downloader(t, segments=8).run()
+    assert t.status == T.COMPLETED, t.error
+    assert open(t.save_path, "rb").read() == data
+    assert all(s.size >= 1 for s in t.segments)
+
+
+def test_in_order_pauses_and_resumes_whole(media_server, make_payload, tmp_path, monkeypatch):
+    monkeypatch.setattr(downloader, "BLOCK_MIN", MiB)
+    data = media_server.put("v.mp4", make_payload(24 * MiB))
+    media_server.rate = MiB
+    t = T.DownloadTask(media_server.url("v.mp4"), str(tmp_path / "v.mp4"))
+    t.in_order = True
+    run = _run(t)
+    _sample(t, run, lambda t: len(t.segments) > 6)
+    t.request_pause()
+    run.join(15)
+    assert t.status == T.PAUSED
+    back = T.DownloadTask.from_dict(t.to_dict())
+    assert back.in_order
+    media_server.rate = 8 * MiB
+    Downloader(back, segments=4).run()
+    assert back.status == T.COMPLETED, back.error
+    assert open(back.save_path, "rb").read() == data
