@@ -200,6 +200,10 @@ class DownloadTask:
         # connections streaming now, set by the HTTP engine (transient): a big
         # file has 32 unfinished parts and starts on one connection
         self.http_conns = 0
+        # where an MP4 keeps its index, read by the HTTP engine from the first
+        # bytes (transient): None = not read yet, False = none to fetch first,
+        # (start, end) = the range after its media (downloader.mp4_index_range)
+        self.play_index = None
         # the same per internet connection, when it runs on several (transient)
         self.line_conns = {}
 
@@ -432,6 +436,32 @@ class DownloadTask:
         if self.total_size <= 0:
             return 0
         return min(100, int(self.downloaded * 100 / self.total_size))
+
+    def _regions(self):
+        """(start, end) of what each part has written, by start."""
+        return sorted((s.start, s.start + s.downloaded - 1)
+                      for s in self.segments if s.downloaded > 0)
+
+    def front(self):
+        """Bytes whole from the file's start: what a player can read in
+        order (parts are listed as they were made, not by place)."""
+        pos = 0
+        for a, b in self._regions():
+            if a > pos:
+                break
+            pos = max(pos, b + 1)
+        return pos
+
+    def has_bytes(self, start, end):
+        """Whether every byte from start to end (inclusive) is written."""
+        pos = start
+        for a, b in self._regions():
+            if a > pos:
+                break
+            pos = max(pos, b + 1)
+            if pos > end:
+                return True
+        return pos > end
 
     def recompute_downloaded(self):
         """Sum segment progress -> total downloaded (used after resume)."""
