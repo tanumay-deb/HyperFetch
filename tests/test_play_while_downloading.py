@@ -226,3 +226,72 @@ def test_in_order_pauses_and_resumes_whole(media_server, make_payload, tmp_path,
     Downloader(back, segments=4).run()
     assert back.status == T.COMPLETED, back.error
     assert open(back.save_path, "rb").read() == data
+
+
+# ----------------------------------------- switched on mid-run; the MP4 index
+def _mp4_with_index_at_end(make_payload, total, index=MiB):
+    """ftyp, then media up to `index` before the end, then the index."""
+    media = total - index - 24
+    data = (FTYP + struct.pack(">I", media) + b"mdat" + make_payload(media - 8)
+            + struct.pack(">I", index) + b"moov" + make_payload(index - 8))
+    assert len(data) == total
+    return data
+
+
+def test_switched_on_mid_run_the_front_fills(media_server, make_payload, tmp_path, monkeypatch):
+    """Started as a normal download (4 parts of 8 MiB): the parts are cut a
+    block past where they are, and the threads go back to the front."""
+    monkeypatch.setattr(downloader, "BLOCK_MIN", MiB)
+    data = media_server.put("v.mp4", make_payload(32 * MiB))
+    media_server.rate = 2 * MiB
+    t = T.DownloadTask(media_server.url("v.mp4"), str(tmp_path / "v.mp4"))
+    run = _run(t)
+    _sample(t, run, lambda t: t.downloaded >= 4 * MiB)
+    t.in_order = True
+    front = _sample(t, run, lambda t: t.downloaded >= 20 * MiB)
+    run.join(30)
+    assert front >= 10 * MiB, front
+    assert t.status == T.COMPLETED, t.error
+    assert open(t.save_path, "rb").read() == data
+
+
+def test_an_mp4_index_at_the_end_comes_early(media_server, make_payload, tmp_path, monkeypatch):
+    monkeypatch.setattr(downloader, "BLOCK_MIN", MiB)
+    total = 32 * MiB
+    data = media_server.put("v.mp4", _mp4_with_index_at_end(make_payload, total))
+    media_server.rate = 2 * MiB
+    t = T.DownloadTask(media_server.url("v.mp4"), str(tmp_path / "v.mp4"))
+    t.in_order = True
+    run = _run(t)
+    front = _sample(t, run, lambda t: t.has_bytes(total - MiB, total - 1))
+    run.join(30)
+    assert t.play_index == (total - MiB, total - 1)
+    assert front < 8 * MiB, front
+    assert t.status == T.COMPLETED, t.error
+    assert open(t.save_path, "rb").read() == data
+
+
+def test_an_mp4_from_a_server_without_ranges_says_where_its_index_is(
+        media_server, make_payload, tmp_path):
+    total = 8 * MiB
+    data = media_server.put("v.mp4", _mp4_with_index_at_end(make_payload, total))
+    media_server.no_range.add("v.mp4")
+    media_server.rate = 2 * MiB
+    t = T.DownloadTask(media_server.url("v.mp4"), str(tmp_path / "v.mp4"))
+    run = _run(t)
+    _sample(t, run, lambda t: t.play_index is not None)
+    run.join(30)
+    assert t.play_index == (total - MiB, total - 1)
+    assert t.status == T.COMPLETED, t.error
+    assert open(t.save_path, "rb").read() == data
+
+
+def test_a_name_that_is_not_mp4_needs_no_index(media_server, make_payload, tmp_path):
+    media_server.put("v.mkv", make_payload(8 * MiB))
+    media_server.rate = 2 * MiB
+    t = T.DownloadTask(media_server.url("v.mkv"), str(tmp_path / "v.mkv"))
+    run = _run(t)
+    _sample(t, run, lambda t: t.play_index is not None)
+    run.join(30)
+    assert t.play_index is False
+    assert t.status == T.COMPLETED, t.error

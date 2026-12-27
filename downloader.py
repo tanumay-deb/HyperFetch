@@ -1630,10 +1630,13 @@ class Downloader:
         flusher = threading.Thread(target=self._flusher, args=(temp_path, stop_flush),
                                    daemon=True)
         flusher.start()
+        self._ordered = self._index_queued = False
+        self.t.play_index = None
         try:
             while any(th.is_alive() for th in threads):
                 self.t.recompute_downloaded()
                 self._measure_parts(time.monotonic())
+                self._keep_order(temp_path)
                 time.sleep(0.25)
             for th in threads:
                 th.join()
@@ -1764,6 +1767,80 @@ class Downloader:
                     seg.end = pos + b - 1
             self._owned.add(seg.index)
             return seg
+
+    def _keep_order(self, temp_path):
+        """From the monitor loop: in order from the moment it is switched on
+        (a resumed one may hold big parts too), and an MP4's end index taken
+        before anything else."""
+        on = bool(getattr(self.t, "in_order", False)) and self.t.supports_range
+        if not on:
+            self._ordered = False
+        elif not self._ordered:
+            self._recut_for_order()
+            self._ordered = True
+        if self.t.play_index is None:
+            self._check_index(temp_path)
+        if on and self.t.play_index and not self._index_queued:
+            self._prioritise(*self.t.play_index)
+            self._index_queued = True
+
+    def _recut_for_order(self):
+        """Cut every part a thread holds a block past where it has got to; the
+        rest of each waits to be taken from the front (_take_waiting)."""
+        b = block_size(self.t.total_size)
+        with self._split_lock:
+            for s in list(self.t.segments):
+                pos = s.start + s.downloaded
+                if s.complete or s.index not in self._owned or s.end - pos + 1 <= b + MIN_SPLIT:
+                    continue
+                new = T.Segment(max(x.index for x in self.t.segments) + 1, pos + b, s.end)
+                new.saved = 0
+                self.t.segments.append(new)          # before the cut, as _steal
+                s.end = pos + b - 1
+
+    def _check_index(self, temp_path):
+        """Once the file's first INDEX_HEAD bytes are in: where an MP4 keeps
+        its index (task.play_index; False for any other name)."""
+        total = self.t.total_size
+        need = min(INDEX_HEAD, total) if total > 0 else INDEX_HEAD
+        if self.t.front() < need:
+            return
+        ext = os.path.splitext(self.t.save_path or self.t.filename or "")[1].lower()
+        if ext not in MP4_EXTS or total <= 0:
+            self.t.play_index = False
+            return
+        try:
+            with open(temp_path, "rb") as f:
+                head = f.read(need)
+        except OSError:
+            return
+        self.t.play_index = mp4_index_range(head, total) or False
+
+    def _prioritise(self, start, end):
+        """The bytes from `start` on become parts taken before any other
+        (_first): cut out of a part none holds at `start`, out of a held one
+        past where it has got to (a streaming one FRONT_SPLIT past)."""
+        with self._split_lock:
+            for s in list(self.t.segments):
+                pos = s.start + s.downloaded
+                if s.complete or s.end < start:
+                    continue
+                if s.index in self._owned:
+                    if pos >= start:
+                        continue                    # already fetching them
+                    cut = max(start, pos + FRONT_SPLIT) if s.index in self._live_parts else start
+                elif pos >= start:
+                    self._first.add(s.index)
+                    continue
+                else:
+                    cut = start
+                if cut > s.end:
+                    continue
+                new = T.Segment(max(x.index for x in self.t.segments) + 1, cut, s.end)
+                new.saved = 0
+                self.t.segments.append(new)
+                self._first.add(new.index)
+                s.end = cut - 1
 
     def _measure_parts(self, now):
         """Each streaming part's speed (bytes/s, smoothed), for _steal."""
