@@ -367,6 +367,21 @@ class NewDownloadDialog(QDialog):
         self.quality.setEnabled(several or self.use_ytdlp.isChecked())
         self.dl.setEnabled(self.tabs.currentIndex() != URL_TAB or not over)
         self._update_dest_hint()
+        moved = self.url_edit.height() != getattr(self, "_box_h", None)
+        self._box_h = self.url_edit.height()
+        if moved and self.isVisible():
+            # back to fewer lines the window kept its height and the box sat in
+            # a gap: fit the height now, keeping the width the user gave it.
+            # Each level between keeps its old size until its layout is redone,
+            # which Qt does one posted event per level; do them all now.
+            w = self.url_edit.parentWidget()
+            while w is not None and w is not self:
+                if w.layout() is not None:
+                    w.layout().activate()
+                w.updateGeometry()
+                w = w.parentWidget()
+            self.layout().activate()
+            self.resize(self.width(), self.sizeHint().height())
 
     # ---- helpers ----
     def _label(self, text):

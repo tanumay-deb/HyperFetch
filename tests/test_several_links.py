@@ -241,3 +241,44 @@ def test_one_link_still_goes_the_old_way(window, tmp_path):
     _finish(window, v)
     assert [t.url for t in window.added] == ["https://a.test/only.zip"]
     assert not any(t[1] == "Added" for t in window.toasts)
+
+
+def test_the_dialog_shrinks_back_when_links_are_removed():
+    """Five links, then one: the window kept the five's height and the box
+    sat in a gap (seen off screen, 2027-01-01)."""
+    from PySide6.QtWidgets import QWidget
+    from gui2 import palette
+    from gui2.dialogs.new_download import NewDownloadDialog
+    app = _qapp()
+    host = QWidget()
+    host.setStyleSheet(palette.qss())
+    d = NewDownloadDialog(host, "E:/HyperFetch", ["Main"], 8, url=_links(1))
+    d.show()
+    app.processEvents()
+    width = d.width()
+    d.url_edit.setText(_links(5))
+    app.processEvents()
+    five = d.height()
+    d.url_edit.setText(_links(1))
+    app.processEvents()
+    assert d.height() < five
+    assert d.height() == d.sizeHint().height(), "a gap is left around the box"
+    assert d.width() == width
+    d.close()
+
+
+def test_typing_keeps_a_height_the_user_gave_the_window():
+    from PySide6.QtWidgets import QWidget
+    from gui2.dialogs.new_download import NewDownloadDialog
+    app = _qapp()
+    host = QWidget()
+    d = NewDownloadDialog(host, "E:/HyperFetch", ["Main"], 8, url="https://a.test/0.zip")
+    d.show()
+    app.processEvents()
+    d.resize(d.width(), d.height() + 120)
+    app.processEvents()
+    tall = d.height()
+    d.url_edit.setText("https://a.test/0.zi")           # a key, same number of lines
+    app.processEvents()
+    assert d.height() == tall
+    d.close()
