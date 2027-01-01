@@ -1423,12 +1423,17 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         if not urls:
             return
         self._many_at = now
+        DownloadAppV2._add_each(self, [(u, self._quick_values(u, "", None)) for u in urls])
+
+    def _add_each(self, pairs):
+        """Add each (link, answers) as a link added with the dialog off, then
+        one toast: files opened together, several links of New Download."""
         before = len(self.queue.tasks)
-        for u in urls:
-            DownloadAppV2._continue_add_download(self, self._quick_values(u, "", None), u, "", False)
+        for u, v in pairs:
+            DownloadAppV2._continue_add_download(self, v, u, "", False)
         added = len(self.queue.tasks) - before   # one already listed says so itself
         if added:
-            self._toasts.show("info", "Added", _display_name(urls[0], "") if len(urls) == 1
+            self._toasts.show("info", "Added", _display_name(pairs[0][0], "") if len(pairs) == 1
                               else "%d download%s" % (added, "s" * (added > 1)))
 
     # ------------------------------------------------------------- actions
@@ -1548,6 +1553,15 @@ class DownloadAppV2(SettingsMixin, ActionsMixin, ShortcutsMixin, SystemMixin, Up
         if v.get("skip_dialog"):
             self._extras["skip_new_download_dialog"] = True
             self._save_settings()
+        links = v.get("links") or []
+        if len(links) > 1:
+            # each with this window's answers, named from its link, and to
+            # yt-dlp only if it is a video site's: not every link for one
+            DownloadAppV2._add_each(self, [
+                (u, dict(v, url=u, filename="", suggested="", headers=dict(v["headers"]),
+                         use_ytdlp=yt_dl.is_ytdlp_url(u)))
+                for u in links])
+            return
         DownloadAppV2._continue_add_download(self, v, *ctx)
 
     def _continue_add_download(self, v, url, suggested, ask=True,

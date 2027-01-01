@@ -182,3 +182,62 @@ def test_the_link_box_shows_its_lines_whole_in_the_apps_style():
         need = n * box.fontMetrics().lineSpacing() + 2 * box.document().documentMargin()
         assert box.viewport().height() >= need, "%d lines do not fit" % n
         d.close()
+
+
+# ---- the window adds each link ------------------------------------------
+from test_torrent_duplicates import window  # noqa: E402,F401
+
+
+def _finish(window, v, url=""):
+    from PySide6.QtWidgets import QDialog
+    dlg = types.SimpleNamespace(_add_ctx=(url or v["url"], "", True, "", ""), values=lambda: v,
+                                setParent=lambda *a: None, deleteLater=lambda: None)
+    window._add_dialogs = [dlg]
+    window._on_new_download_finished(QDialog.Accepted)
+
+
+def _answers(window, tmp_path, links):
+    v = window._quick_values(links[0] if links else "https://a.test/1.zip", "", None)
+    v.update(url="\n".join(links), links=links, save_dir=str(tmp_path), connections=4,
+             yt_format="b[height<=720]", headers={"Referer": "https://ref.test/"},
+             skip_dialog=False, start_now=False, suggested="", use_ytdlp=True)
+    return v
+
+
+LINKS = ["https://a.test/1.zip", "https://a.test/2.iso", "https://www.youtube.com/watch?v=abc"]
+
+
+def test_several_links_are_each_added_with_the_dialogs_answers(window, tmp_path):
+    window.save_dir = str(tmp_path / "default")
+    _finish(window, _answers(window, tmp_path, LINKS))
+    assert [t.url for t in window.added] == LINKS
+    assert [t.filename for t in window.added[:2]] == ["1.zip", "2.iso"]
+    # the tick the dialog kept for the video link is not every link's
+    assert [bool(t.use_ytdlp) for t in window.added] == [False, False, True]
+    for t in window.added:
+        assert os.path.dirname(t.save_path).startswith(str(tmp_path)), t.save_path
+        assert not t.save_path.startswith(window.save_dir)
+        assert t.headers.get("Referer") == "https://ref.test/"
+        assert t.connections == 4
+    assert window.added[0].headers is not window.added[1].headers
+    assert window.toasts[-1] == ("info", "Added", "3 downloads")
+
+
+def test_a_link_already_listed_is_not_added_again(window, tmp_path):
+    window.save_dir = str(tmp_path)
+    window.add(LINKS[0])
+    window.toasts.clear()
+    _finish(window, _answers(window, tmp_path, LINKS))
+    assert [t.url for t in window.added] == [LINKS[0]] + LINKS[1:]
+    said = [t[1:] for t in window.toasts]
+    assert any(t[0] == "Already in the list" for t in said)
+    assert said[-1] == ("Added", "2 downloads")
+
+
+def test_one_link_still_goes_the_old_way(window, tmp_path):
+    window.save_dir = str(tmp_path)
+    v = _answers(window, tmp_path, [])
+    v.update(url="https://a.test/only.zip", links=[], use_ytdlp=False)
+    _finish(window, v)
+    assert [t.url for t in window.added] == ["https://a.test/only.zip"]
+    assert not any(t[1] == "Added" for t in window.toasts)
