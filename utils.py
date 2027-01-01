@@ -1086,6 +1086,43 @@ def _signed_key(url):
         return None
 
 
+def looks_like_link(s):
+    """Whether text is a download: an http(s) or magnet link, or a .torrent
+    file on this PC - a name in a sentence, or one copied while renaming a
+    file, is not a download."""
+    s = (s or "").strip()
+    low = s.lower()
+    return (low.startswith(("http://", "https://", "magnet:"))
+            or (low.endswith(".torrent") and os.path.isfile(s)))
+
+
+def _unwrapped(word):
+    """A word of a sentence without what the sentence put around it - "(", a
+    full stop, quotes - keeping a ")" the word opened: "wiki/Foo_(bar)"."""
+    w = word.lstrip("(<[\"'")
+    while w and w[-1] in ".,;:!?)>]\"'":
+        if w[-1] == ")" and w.count("(") >= w.count(")"):
+            break
+        w = w[:-1]
+    return w
+
+
+def links_in(text):
+    """The links of a text - a drop, a paste, several lines of them: its words
+    that are links, without the sentence around them, once each, in order."""
+    return list(dict.fromkeys(w for w in map(_unwrapped, (text or "").split())
+                              if looks_like_link(w)))
+
+
+def links_text(text):
+    """What of copied text goes in New Download's link box: its links, one a
+    line; a .torrent file's path as it is (a path may hold spaces)."""
+    text = (text or "").strip()
+    if text.lower().endswith(".torrent") and os.path.isfile(text):
+        return text
+    return "\n".join(links_in(text))
+
+
 def is_signed(url):
     """Whether a link carries a signature (_SIGNED_BY): one that runs out."""
     return _signed_key(url) is not None
