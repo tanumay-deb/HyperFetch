@@ -15,7 +15,7 @@ import weakref
 from PySide6.QtWidgets import (
     QDialog, QTabWidget, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel,
     QLineEdit, QPushButton, QComboBox, QSpinBox, QCheckBox, QFileDialog, QFrame,
-    QApplication
+    QApplication, QPlainTextEdit
 )
 from PySide6.QtCore import Qt, QTimer, Signal
 from shiboken6 import isValid
@@ -25,6 +25,46 @@ from gui2.palette import COLORS
 from gui.icons import themed_icon
 
 URL_TAB, TORRENT_TAB, MAGNET_TAB = 0, 1, 2
+MAX_LINKS = 10       # links the box takes at once (asked 2027-01-01: "10 links max")
+SHOWN_LINES = 5      # lines the box grows to before it scrolls
+
+
+class _LinkBox(QPlainTextEdit):
+    """The link box: one link a line, as tall as its lines (up to
+    SHOWN_LINES), with a line edit's text()/setText() so one link reads as
+    it always did. Enter starts a new line; Tab moves on."""
+
+    def __init__(self, text=""):
+        super().__init__()
+        self.setObjectName("linkBox")
+        self.setAccessibleName("Links, up to %d, one a line" % MAX_LINKS)
+        self.setTabChangesFocus(True)
+        self.setLineWrapMode(QPlainTextEdit.NoWrap)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.document().setDocumentMargin(2)   # one line as tall as the boxes below it
+        self.textChanged.connect(self._fit)
+        self.setPlainText(text)
+        self._fit()
+
+    def text(self):
+        return self.toPlainText()
+
+    def setText(self, text):
+        self.setPlainText(text)
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self._fit()                       # the dialog's style is its own by now
+
+    def _fit(self):
+        self.ensurePolished()             # the style's padding is in the margins only then
+        lines = min(max(self.blockCount(), 1), SHOWN_LINES)
+        # a scroll bar only past SHOWN_LINES: a part-pixel short, one link showed one
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded if self.blockCount() > SHOWN_LINES
+                                        else Qt.ScrollBarAlwaysOff)
+        m = self.contentsMargins()
+        pad = 2 * self.document().documentMargin() + m.top() + m.bottom()
+        self.setFixedHeight(int(lines * self.fontMetrics().lineSpacing() + pad))
 
 # yt-dlp quality presets -> format string. Single-file (progressive) selectors so
 # no ffmpeg merge is needed; "Best (auto)" defers to yt-dlp's default.
@@ -80,12 +120,14 @@ class NewDownloadDialog(QDialog):
         # URL
         url_tab = QWidget(); ut = QVBoxLayout(url_tab); ut.setContentsMargins(*pad); ut.setSpacing(5)
         urow = QHBoxLayout(); urow.setSpacing(6)
-        self.url_edit = QLineEdit(url); self.url_edit.setPlaceholderText("https://example.com/file.zip")
-        self.url_edit.setClearButtonEnabled(True)
+        self.url_edit = _LinkBox(url); self.url_edit.setPlaceholderText("https://example.com/file.zip")
         paste = QPushButton(); paste.setIcon(themed_icon("clipboard", "text")); paste.setObjectName("iconbtn"); paste.setFixedSize(34, 34)
         paste.setToolTip("Paste"); paste.clicked.connect(self._paste)
-        urow.addWidget(self.url_edit, 1); urow.addWidget(paste)
+        urow.addWidget(self.url_edit, 1); urow.addWidget(paste, 0, Qt.AlignTop)
         ut.addLayout(urow)
+        self.links_note = QLabel("")        # "3 links", or why they are refused
+        self.links_note.setHidden(True)
+        ut.addWidget(self.links_note)
         self.tabs.addTab(url_tab, themed_icon("link", "muted"), "URL")
         # Torrent
         tor_tab = QWidget(); tt = QVBoxLayout(tor_tab); tt.setContentsMargins(*pad); tt.setSpacing(5)
@@ -171,7 +213,7 @@ class NewDownloadDialog(QDialog):
         av.addWidget(self.quality, 5, 1)
         # auto-tick when a known media URL is typed/pasted (never auto-untick)
         self.url_edit.textChanged.connect(
-            lambda t: self.use_ytdlp.setChecked(True) if is_ytdlp_url(t) else None)
+            lambda: self.use_ytdlp.setChecked(True) if is_ytdlp_url(self.url_edit.text()) else None)
         lay.addWidget(self.adv)
 
         # ---- footer ----
@@ -185,21 +227,26 @@ class NewDownloadDialog(QDialog):
 
         foot = QHBoxLayout(); foot.addStretch()
         cancel = QPushButton("Cancel"); cancel.clicked.connect(self.reject)
-        dl = QPushButton("  Download"); dl.setIcon(themed_icon("download", "white")); dl.setObjectName("primary"); dl.clicked.connect(self._accept)
+        dl = self.dl = QPushButton("  Download"); dl.setIcon(themed_icon("download", "white")); dl.setObjectName("primary"); dl.clicked.connect(self._accept)
         foot.addWidget(cancel); foot.addWidget(dl)
         lay.addLayout(foot)
 
-        # focus the tab matching the incoming url + prefill that tab's field
-        if url.lower().startswith("magnet:"):
+        # focus the tab matching the incoming url + prefill that tab's field -
+        # one link only: several stay in the link box
+        one = len(utils.links_in(url)) <= 1
+        if one and url.lower().startswith("magnet:"):
             self.url_edit.clear()
             self.mag_edit.setText(url)
             self.tabs.setCurrentIndex(MAGNET_TAB)
-        elif url.lower().endswith(".torrent"):
+        elif one and url.lower().endswith(".torrent"):
             self.url_edit.clear()
             self.tor_edit.setText(url)
             self.tabs.setCurrentIndex(TORRENT_TAB)
         self._sync_tab_fields()
         self.url_edit.textChanged.connect(self._on_url_changed)
+        self.url_edit.textChanged.connect(self._sync_links)
+        self.tabs.currentChanged.connect(self._sync_links)
+        self._sync_links()
         if self.tabs.currentIndex() == URL_TAB and url and not self._suggested:
             self._start_name_probe()
 
@@ -229,6 +276,8 @@ class NewDownloadDialog(QDialog):
             return
         if self.tabs.currentIndex() != URL_TAB:
             return
+        if len(self.links()) > 1:
+            return                             # each is named from its link
         url = self.url_edit.text().strip()
         low = url.lower()
         if not (low.startswith("http://") or low.startswith("https://")):
@@ -295,6 +344,30 @@ class NewDownloadDialog(QDialog):
         self._probe_timer.stop()
         super().done(r)
 
+    # ---- several links ----
+    def links(self):
+        return utils.links_in(self.url_edit.text())
+
+    def _sync_links(self, *_):
+        """Two or more links share this window's answers: each is named from
+        its link and goes to yt-dlp only if it is a video site's, so those two
+        boxes are greyed. More than MAX_LINKS is refused in words, never cut."""
+        n = len(self.links())
+        several = n > 1
+        over = n > MAX_LINKS
+        self.links_note.setText("" if not several else
+                                "Only %d links at a time - %d pasted" % (MAX_LINKS, n) if over
+                                else "%d links" % n)
+        self.links_note.setStyleSheet(
+            f"color:{COLORS['error' if over else 'muted']};background:transparent;font-size:11px;")
+        self.links_note.setHidden(not several)
+        self.name_edit.setEnabled(not several)
+        self.name_edit.setPlaceholderText("Named from each link" if several else "auto-detected")
+        self.use_ytdlp.setEnabled(not several)
+        self.quality.setEnabled(several or self.use_ytdlp.isChecked())
+        self.dl.setEnabled(self.tabs.currentIndex() != URL_TAB or not over)
+        self._update_dest_hint()
+
     # ---- helpers ----
     def _label(self, text):
         l = QLabel(text); l.setObjectName("fieldLabel"); return l
@@ -322,7 +395,12 @@ class NewDownloadDialog(QDialog):
         cat = self.cat.currentText()
         tab = self.tabs.currentIndex()
         sub, note = "", ""
-        if tab == URL_TAB:
+        if tab == URL_TAB and len(self.links()) > 1:
+            if cat != "Auto":
+                sub = cat
+            elif self._categorize:
+                note = "Each is saved in the folder for its type."
+        elif tab == URL_TAB:
             name = self.name_edit.text().strip()
             if not name:                               # derive the auto name
                 try:
@@ -346,7 +424,8 @@ class NewDownloadDialog(QDialog):
         self.dest_hint.setVisible(bool(note))
 
     def _paste(self):
-        self.url_edit.setText(QApplication.clipboard().text().strip())
+        clip = QApplication.clipboard().text()
+        self.url_edit.setText(utils.links_text(clip) or clip.strip())
 
     def _browse_torrent(self):
         f, _ = QFileDialog.getOpenFileName(self, "Select .torrent", self.dir_edit.text(), "Torrent (*.torrent)")
@@ -385,8 +464,11 @@ class NewDownloadDialog(QDialog):
         if self.ua.text().strip():
             h["User-Agent"] = self.ua.text().strip()
         torrent_tab = self.tabs.currentIndex() != URL_TAB
+        links = [] if torrent_tab else self.links()
         return {
             "url": self._source_url(),
+            # two or more: each is added with these answers (the window)
+            "links": links if len(links) > 1 else [],
             "save_dir": self.dir_edit.text().strip(),
             # a torrent names itself from its metadata, so whatever is sitting in
             # the box (often a useless "magnet:") must not be forced onto it
